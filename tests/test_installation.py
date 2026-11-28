@@ -1,6 +1,8 @@
 """Instalación sencilla (P3-24) e inicio automático (P3-25)."""
 
 import argparse
+import ast
+import subprocess
 import sys
 from pathlib import Path
 
@@ -156,3 +158,26 @@ def test_installer_and_app_use_same_registry_value() -> None:
     assert autostart.RUN_KEY in script
     assert f'ValueName: "{autostart.VALUE_NAME}"' in script
     assert f'{AUTOSTART_FLAG}"' in script
+
+
+def test_el_instalador_no_excluye_modulos_que_usa_mediapipe() -> None:
+    """La app instalada falló con «No module named 'matplotlib'»: el .spec lo excluía, pero
+    ``import mediapipe`` lo necesita. Ningún módulo excluido puede ser uno que mediapipe cargue."""
+    spec = Path(__file__).resolve().parents[1] / "packaging" / "gestia.spec"
+    tree = ast.parse(spec.read_text(encoding="utf-8"))
+    excludes = next(
+        ast.literal_eval(kw.value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "Analysis"
+        for kw in node.keywords
+        if kw.arg == "excludes"
+    )
+    # En un proceso aparte, para ver solo lo que carga mediapipe y no lo de otras pruebas.
+    loaded = subprocess.run(  # noqa: S603  # comando fijo con el Python de las pruebas
+        [sys.executable, "-c", "import sys, mediapipe; print(' '.join(sys.modules))"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    top_level = {name.split(".")[0] for name in loaded}
+    assert not top_level & set(excludes), f"el .spec excluye módulos que usa mediapipe: {excludes}"
