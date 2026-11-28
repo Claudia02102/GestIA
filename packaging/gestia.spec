@@ -25,7 +25,9 @@ analysis = Analysis(  # noqa: F821
     binaries=binaries,
     datas=datas,
     hiddenimports=["pynput.keyboard._win32", "pynput.mouse._win32"],
-    excludes=["tkinter", "matplotlib", "pytest"],
+    # matplotlib NO se excluye: «import mediapipe» lo carga (solutions/drawing_utils) y sin él
+    # la app instalada no puede iniciar el reconocimiento facial.
+    excludes=["tkinter", "pytest"],
     noarchive=False,
 )
 pyz = PYZ(analysis.pure)  # noqa: F821
