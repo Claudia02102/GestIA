@@ -164,13 +164,13 @@ def test_cabeza_quieta_con_ruido_real_no_mueve_el_cursor():
 
 
 def test_aunque_se_exagere_al_calibrar_el_borde_queda_a_un_giro_comodo():
-    """P3-79: calibrar girando 40° no obliga a girar 20° para llegar al borde."""
+    """P3-79: calibrar girando 40° no obliga a girar 20°: con ~8° se llega al borde."""
     neutral = extract_features(face(), ASPECT)
     left, right = (extract_features(face(yaw_deg=a), ASPECT).yaw for a in (-40, 40))
     up, down = (extract_features(face(pitch_deg=a), ASPECT).pitch for a in (30, -30))
     head = HeadCalibration(AxisRange(neutral.yaw, left, right), AxisRange(neutral.pitch, up, down))
-    assert cursor_after(head, yaw=11).position[0] >= 1919
-    assert cursor_after(head, pitch=-8).position[1] >= 1079
+    assert cursor_after(head, yaw=8).position[0] >= 1919
+    assert cursor_after(head, pitch=-6).position[1] >= 1079
 
 
 def test_con_poca_movilidad_se_conserva_su_propio_rango():
@@ -179,4 +179,4 @@ def test_con_poca_movilidad_se_conserva_su_propio_rango():
     small = AxisRange(0.0, -0.1, 0.1)
     assert small.to_unit(0.08, 0.8, MAX_YAW_SPAN) == 1.0  # su extremo de 0,1 rad sigue valiendo
     wide = AxisRange(0.0, -0.7, 0.7)
-    assert wide.to_unit(0.24, 0.8, MAX_YAW_SPAN) == 1.0  # el tope acorta el rango exagerado
+    assert wide.to_unit(MAX_YAW_SPAN * 0.8, 0.8, MAX_YAW_SPAN) == 1.0  # el tope acorta el rango

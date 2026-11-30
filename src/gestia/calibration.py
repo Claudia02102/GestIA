@@ -35,8 +35,8 @@ HEAD_VERSION = 2
 # P3-79: tope del rango útil de cada eje (radianes, desde el reposo). En la calibración se tiende a
 # exagerar el giro; luego, al usar el equipo, se gira mucho menos y el cursor no llegaba a los
 # bordes. Con el tope, el borde queda a un giro cómodo; con poca movilidad se conserva el rango.
-MAX_YAW_SPAN = 0.30  # ~17°
-MAX_PITCH_SPAN = 0.22  # ~13°
+MAX_YAW_SPAN = 0.22  # ~13°
+MAX_PITCH_SPAN = 0.17  # ~10°
 CORNER_ZONE = 0.05
 
 

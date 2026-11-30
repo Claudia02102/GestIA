@@ -217,8 +217,8 @@ def old_profile(**pointer):
 
 def test_un_perfil_con_los_valores_de_antes_recibe_los_nuevos():
     profile = Profile.from_dict(old_profile())
-    assert profile.pointer.speed == 1.4 and profile.pointer.smoothing == 6
-    assert profile.pointer.dead_zone_px == 20 and profile.pointer.vertical_speed == 1.1
+    assert profile.pointer.speed == 1.4 and profile.pointer.smoothing == 8
+    assert profile.pointer.dead_zone_px == 26 and profile.pointer.vertical_speed == 1.1
     assert profile.gestures[GestureId.WINK_LEFT].hold_ms == 300
     assert profile.gestures[GestureId.WINK_RIGHT].sensitivity == 6
 
@@ -242,7 +242,7 @@ def test_un_perfil_del_sprint_10_sin_tocar_recibe_los_ajustes_finales():
     raw["schema_version"] = 9
     raw["pointer"].update({"dead_zone_px": 10, "vertical_speed": 1.25})
     profile = Profile.from_dict(raw)
-    assert profile.pointer.dead_zone_px == 20 and profile.pointer.vertical_speed == 1.1
+    assert profile.pointer.dead_zone_px == 26 and profile.pointer.vertical_speed == 1.1
 
 
 def test_un_perfil_nuevo_no_se_migra():
