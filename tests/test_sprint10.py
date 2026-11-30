@@ -335,3 +335,45 @@ def test_boton_sin_novedades_lo_dice(window, monkeypatch):  # noqa: F811
 
 def test_en_desarrollo_no_comprueba_sola(window):  # noqa: F811
     assert window.update_info is None and not window._update_running
+
+
+# --- P3-78: llegar a los bordes ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("head", "edge"),
+    [
+        ((1.0, 0.5), (1920, None)),
+        ((0.0, 0.5), (0, None)),
+        ((0.5, 0.0), (None, 0)),
+        ((0.5, 1.0), (None, 1080)),
+        ((0.0, 1.0), (0, 1080)),
+        ((1.0, 0.0), (1920, 0)),
+    ],
+)
+def test_el_cursor_llega_exacto_a_bordes_y_esquinas(head, edge):
+    ctrl, mouse = controller()
+    for ts in range(0, 300, 33):
+        ctrl.update((0.5, 0.5), (), ts)
+    for i, ts in enumerate(range(300, 1500, 33)):
+        step = min(1.0, i / 15)
+        ctrl.update((0.5 + (head[0] - 0.5) * step, 0.5 + (head[1] - 0.5) * step), (), ts)
+    x, y = mouse.position
+    if edge[0] is not None:
+        assert x == edge[0]
+    if edge[1] is not None:
+        assert y == edge[1]
+
+
+def test_no_hace_falta_girar_al_maximo_para_llegar_al_borde():
+    ctrl, mouse = controller()
+    for i, ts in enumerate(range(0, 1500, 33)):
+        ctrl.update((0.5 + 0.32 * min(1.0, i / 15), 0.5), (), ts)  # 64 % del giro calibrado
+    assert mouse.position[0] == 1920
+
+
+def test_el_iman_solo_actua_muy_cerca_del_borde():
+    from gestia.control import snap_to_edges
+
+    assert snap_to_edges((0.01, 0.995)) == (0.0, 1.0)
+    assert snap_to_edges((0.05, 0.9)) == (0.05, 0.9)

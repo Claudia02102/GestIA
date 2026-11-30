@@ -92,6 +92,23 @@ def _shape(value: float, gain: float) -> float:
     return 0.5 + 0.5 * math.copysign(magnitude, offset)
 
 
+# P3-78: a menos de esta fracción de la pantalla de un borde, el cursor se pega al borde. Así se
+# alcanzan las esquinas (Inicio, cerrar ventana) y las barras de desplazamiento sin forzar.
+EDGE_MAGNET = 0.015
+
+
+def snap_to_edges(pointer: tuple[float, float], margin: float = EDGE_MAGNET) -> tuple[float, float]:
+    def snap(value: float) -> float:
+        value = min(max(value, 0.0), 1.0)
+        if value <= margin:
+            return 0.0
+        if value >= 1.0 - margin:
+            return 1.0
+        return value
+
+    return snap(pointer[0]), snap(pointer[1])
+
+
 def apply_speed(
     pointer: tuple[float, float], speed: float, vertical: float = 1.0
 ) -> tuple[float, float]:
@@ -210,7 +227,7 @@ class PointerController:
         distance = math.dist(target, self.position)
         zone = self.settings.dead_zone_px
         if self._resting:
-            if distance < zone:
+            if distance < zone and not self._at_edge(target):
                 return False
             self._resting, self._still_since_ms = False, None
             return True
@@ -222,6 +239,14 @@ class PointerController:
             return distance >= 1.0
         self._still_since_ms = None
         return True
+
+    def _at_edge(self, target: tuple[int, int]) -> bool:
+        """El objetivo está en un borde: se va allí aunque esté dentro de la zona de reposo."""
+        s = self.screen
+        return target[0] in (s.left, s.left + s.width - 1) or target[1] in (
+            s.top,
+            s.top + s.height - 1,
+        )
 
     def toggle_pause(self) -> None:
         self.paused = not self.paused
@@ -279,11 +304,12 @@ class PointerController:
                 self._scroll(pointer)
                 return ControlStatus(self.mode, self.position, executed=tuple(executed))
 
+        # P3-78: primero se suaviza y después se amplifica y se recorta. Al revés, el filtro se
+        # acercaba al borde cada vez más lento sin llegar nunca, y la zona de reposo lo congelaba
+        # a unos píxeles: quedaba un margen invisible en los cuatro lados.
+        smoothed = self._smooth(pointer, timestamp_ms)
         target = self.screen.to_pixels(
-            *self._smooth(
-                apply_speed(pointer, self.settings.speed, self.settings.vertical_speed),
-                timestamp_ms,
-            )
+            *snap_to_edges(apply_speed(smoothed, self.settings.speed, self.settings.vertical_speed))
         )
         moved = self.position is None or (
             not hold_position and self._should_move(target, timestamp_ms)
