@@ -36,7 +36,7 @@ from gestia.keyboard import KeyboardSettings
 from gestia.theme import AppearanceSettings
 
 LOGGER = logging.getLogger(__name__)
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 INDEX_FILE = "index.json"
 EXPORT_FORMAT = "gestia-profile"
 EXPORT_VERSION = 1
@@ -153,6 +153,7 @@ class Profile:
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> Profile:
+        raw = _upgrade_old_defaults(raw)
         try:
             gestures = default_gesture_settings()
             for key, item in raw.get("gestures", {}).items():
@@ -207,6 +208,33 @@ class Profile:
             )
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             raise ValueError(f"Perfil no válido: {exc}") from exc
+
+
+# P3-73 y P3-74: valores por defecto anteriores al esquema 9. Un perfil que los conserve tal cual
+# (nadie los cambió) recibe los nuevos; lo que la persona ajustó a mano se respeta.
+_OLD_POINTER = {"speed": (1.0, 1.6), "smoothing": (5, 6), "dead_zone_px": (4, 10)}
+_OLD_WINK = {"hold_ms": (400, 250), "sensitivity": (5, 7)}
+
+
+def _upgrade_old_defaults(raw: dict[str, Any]) -> dict[str, Any]:
+    version = raw.get("schema_version", 0) if isinstance(raw, dict) else SCHEMA_VERSION
+    if not isinstance(version, int) or version >= 9:
+        return raw
+    raw = json.loads(json.dumps(raw))  # copia: no tocar el dict de quien llama
+    pointer = raw.get("pointer")
+    if isinstance(pointer, dict):
+        for key, (old, new) in _OLD_POINTER.items():
+            if pointer.get(key) == old:
+                pointer[key] = new
+    gestures = raw.get("gestures")
+    if isinstance(gestures, dict):
+        for wink in ("wink_left", "wink_right"):
+            item = gestures.get(wink)
+            if isinstance(item, dict):
+                for key, (old, new) in _OLD_WINK.items():
+                    if item.get(key) == old:
+                        item[key] = new
+    return raw
 
 
 def _reject_constant(value: str) -> None:

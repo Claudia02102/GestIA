@@ -22,7 +22,8 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "gestia"
 # Único módulo que puede conectarse a internet: valida la licencia (correo, contraseña y
 # un identificador cifrado del equipo). Los enlaces que abre la persona (YouTube, WhatsApp,
 # la landing) los abre el navegador del sistema, no la app.
-NETWORK_ALLOWED = {"license.py"}
+# updates.py (P3-75) solo consulta la última versión publicada en GitHub: no envía datos.
+NETWORK_ALLOWED = {"license.py", "updates.py"}
 NETWORK_MODULES = {
     "aiohttp",
     "ftplib",

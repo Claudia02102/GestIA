@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gestia"
-version = "0.8.0"
+version = "0.9.0"
 description = "Control del computador con gestos faciales"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
@@ -22,7 +22,7 @@ gestia = "gestia.app:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 [tool.setuptools.package-data]
-gestia = ["assets/*.svg"]
+gestia = ["assets/*.svg", "assets/*.ico"]
 [tool.pytest.ini_options]
 addopts = "-q"
 testpaths = ["tests"]

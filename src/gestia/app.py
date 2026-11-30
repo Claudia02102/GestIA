@@ -61,6 +61,31 @@ def use_bundled_model(config: AppConfig, project_root: Path) -> None:
         config.vision.model_path = str(bundled_path(config.vision.model_path))
 
 
+APP_ID = "GestIA.GestIA"
+
+
+def app_icon_path() -> Path:
+    """Ícono de GestIA, dentro del paquete (también en el ejecutable de PyInstaller)."""
+    return Path(__file__).resolve().parent / "assets" / "gestia.ico"
+
+
+def apply_app_icon(application: object) -> None:
+    """P3-72: ícono de la ventana y de la barra de tareas (antes, el genérico de Windows)."""
+    from PySide6.QtGui import QIcon
+
+    if sys.platform == "win32":
+        # Sin un AppUserModelID propio, Windows agrupa la ventana bajo python.exe y su ícono.
+        import ctypes
+
+        try:
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)  # type: ignore[attr-defined]
+        except (AttributeError, OSError):
+            logging.getLogger(__name__).warning("No se pudo fijar el AppUserModelID")
+    icon = QIcon(str(app_icon_path()))
+    if not icon.isNull():
+        application.setWindowIcon(icon)  # type: ignore[attr-defined]
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(
         level=logging.INFO,
@@ -108,6 +133,7 @@ def main(argv: list[str] | None = None) -> int:
 
     application = QApplication(sys.argv[:1])
     locale.setlocale(locale.LC_NUMERIC, "C")
+    apply_app_icon(application)
 
     # P3-62: la versión instalada pide iniciar sesión con una cuenta que tenga licencia.
     from gestia.license import create_manager, license_required

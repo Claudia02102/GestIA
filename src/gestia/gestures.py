@@ -77,7 +77,9 @@ GESTURES: dict[GestureId, GestureSpec] = {
             GestureId.BLINK,
             "Cerrar ambos ojos",
             "Cierre ambos ojos hasta oír la señal",
-            lambda f: (f.eye_left + f.eye_right) / 2.0,
+            # P3-74: el ojo más abierto. Con un guiño un ojo sigue abierto y esto no baja: antes,
+            # con el promedio, el parpadeo competía con el guiño y a veces lo anulaba.
+            lambda f: max(f.eye_left, f.eye_right),
             group="eyes",
         ),
         GestureSpec(
@@ -137,6 +139,9 @@ DEFAULT_ACTIONS: dict[GestureId, Action] = {
 DEFAULT_DISABLED: frozenset[GestureId] = frozenset()
 
 MIN_SENSITIVITY, MAX_SENSITIVITY = 1, 10
+WINKS = (GestureId.WINK_LEFT, GestureId.WINK_RIGHT)
+WINK_HOLD_MS = 250
+WINK_SENSITIVITY = 7
 RELEASE_RATIO = 0.7
 # Tras soltar un gesto de la boca, los otros de su grupo esperan: al cerrarla, los labios se
 # juntan y parecen fruncidos (P3-47).
@@ -174,6 +179,10 @@ def default_gesture_settings() -> dict[GestureId, GestureSettings]:
     # Un parpadeo natural dura ~100–400 ms; cerrar los ojos exige más tiempo.
     settings[GestureId.BLINK].hold_ms = 800
     settings[GestureId.BROW_RAISE].hold_ms = 1000
+    # P3-74: un guiño natural dura ~250 ms y no cierra el ojo tanto como en la calibración.
+    for wink in WINKS:
+        settings[wink].hold_ms = WINK_HOLD_MS
+        settings[wink].sensitivity = WINK_SENSITIVITY
     return settings
 
 

@@ -68,6 +68,15 @@ El Sprint 9 suma comodidad y práctica:
 |---|---|
 | P3-70 Ícono flotante | Al minimizar GestIA aparece un ícono grande (132 px) con el rótulo **Abrir GestIA** abajo a la izquierda del escritorio, siempre encima y sin quitar el foco. Se alcanza fácil con el puntero de la cabeza: un clic (guiño) vuelve a abrir la ventana y el ícono desaparece. |
 | P3-71 Juegos | Pestaña **Juegos** con dos juegos que se abren en una ventana grande: **Pájaro saltarín** (cada clic hace subir al pájaro entre los tubos) y **Tiro al blanco** (apuntar con la cabeza y disparar con un clic; rondas de 60 s). Ritmo lento, normal o rápido y récord por juego y ritmo (`juegos.json` en la carpeta de datos). Usan el cursor y el clic de siempre, así que respetan el mapeo, la pausa y el filtro de gestos involuntarios. |
+
+El Sprint 10 afina el control a partir de las pruebas con la app instalada (versión 0.9.0):
+
+| Historia | Qué incluye |
+|---|---|
+| P3-72 Ícono | La ventana, los diálogos y la barra de tareas muestran el ícono de GestIA (antes, el genérico de Windows). |
+| P3-73 Cursor más natural | Curva de respuesta: cerca del centro el cursor va más lento para apuntar y lejos acelera; con los valores por defecto basta ~60 % del giro calibrado para llegar al borde. **Velocidad vertical** propia (×1,25), porque mover la cabeza arriba y abajo cansa más. **Zona de reposo** (10 px): con la cabeza quieta el cursor no tiembla; en movimiento sigue a la cabeza píxel a píxel. Los perfiles con los valores de antes reciben los nuevos; lo ajustado a mano se respeta. |
+| P3-74 Guiños al primer intento | «Cerrar ambos ojos» ya no compite con el guiño (mide el ojo más abierto). Guiños por defecto: sostener 250 ms y sensibilidad 7, para guiños cortos que no cierran el ojo del todo. |
+| P3-75 Buscar actualizaciones | Botón en la cabecera que compara la versión instalada con la última Release; la versión instalada lo comprueba sola una vez al día. Si hay una nueva, ofrece abrir la web (Mi cuenta) para descargarla. No envía datos personales. |
 | P3-27 Privacidad y uso sin conexión | La imagen de la cámara se procesa en memoria y nunca se guarda ni se envía. Solo la licencia se conecta a internet (correo, contraseña y un identificador cifrado del equipo); el modelo viene en el instalador. Las pruebas de `tests/test_privacidad.py` hacen fallar el CI si algún módulo guarda fotos o video, se conecta a internet o envía otros datos. Límites: la primera activación y la validación cada 30 días necesitan internet. |
 | P3-67 Pipeline CI/CD por etapas | Un solo workflow en 4 etapas (lint y SAST, pruebas con cobertura, seguridad e instalador). El instalador solo se compila si todo lo anterior pasó. |
 

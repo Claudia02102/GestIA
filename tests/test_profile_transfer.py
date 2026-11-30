@@ -1,6 +1,7 @@
 """Exportar e importar perfiles (P3-17)."""
 
 import json
+import re
 
 import pytest
 
@@ -126,7 +127,7 @@ def test_out_of_range_values_are_rejected(tmp_path, section, key, value) -> None
 def test_non_finite_numbers_are_rejected(tmp_path) -> None:
     store = ProfileStore(tmp_path / "datos")
     file = tmp_path / "malo.json"
-    text = wrap(Profile("x", "X").to_dict()).replace('"speed": 1.0', '"speed": NaN')
+    text = re.sub(r'"speed": [0-9.]+', '"speed": NaN', wrap(Profile("x", "X").to_dict()), count=1)
     file.write_text(text, encoding="utf-8")
     with pytest.raises(ValueError):
         store.import_profile(file)

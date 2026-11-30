@@ -3,6 +3,7 @@ import json
 import pytest
 
 from gestia.calibration import AxisRange, Calibration, HeadCalibration
+from gestia.control import PointerSettings
 from gestia.gestures import GestureId, SignalRange
 from gestia.profiles import Profile, ProfileStore
 
@@ -114,7 +115,7 @@ def test_sprint_2_profile_without_pointer_section_still_loads(tmp_path) -> None:
     raw["schema_version"] = 1
     (tmp_path / "viejo.json").write_text(json.dumps(raw), encoding="utf-8")
     profile = store.load("viejo")
-    assert profile.pointer.enabled and profile.pointer.speed == 1.0
+    assert profile.pointer.enabled and profile.pointer.speed == PointerSettings().speed
     assert GestureId.PUCKER in profile.gestures
 
 

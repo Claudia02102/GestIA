@@ -1,5 +1,6 @@
 """P3-47: el clic debe caer donde estaba el cursor y cerrar la boca no debe desplazar."""
 
+import pytest
 from test_control import FakeMouse
 
 from gestia.control import PointerController, PointerSettings, ScreenArea
@@ -23,6 +24,12 @@ RANGES = {
     GestureId.PUCKER: SignalRange(0.4, 0.33),
     GestureId.SMILE: SignalRange(0.4, 0.47),
 }
+
+
+@pytest.fixture(autouse=True)
+def linear_response(monkeypatch):
+    """Estas pruebas miden la mecánica del control con la respuesta lineal de antes."""
+    monkeypatch.setattr("gestia.control.RESPONSE_CURVE", 1.0)
 
 
 def face(**changes: float) -> FaceFeatures:
@@ -84,7 +91,9 @@ def test_cursor_is_held_while_a_click_gesture_forms() -> None:
 def test_click_lands_where_the_cursor_was_before_the_gesture() -> None:
     mouse = FakeMouse()
     controller = PointerController(
-        mouse, ScreenArea(0, 0, 1921, 1081), PointerSettings(smoothing=0)
+        mouse,
+        ScreenArea(0, 0, 1921, 1081),
+        PointerSettings(smoothing=0, speed=1.0, vertical_speed=1.0, dead_zone_px=4),
     )
     controller.update((0.5, 0.5), (), 0)
     # Abrir la boca desplaza la inclinación medida: el cursor no debe seguirla.

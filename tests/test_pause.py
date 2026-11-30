@@ -2,6 +2,7 @@
 
 import os
 
+import pytest
 from test_control import FakeMouse
 
 from gestia.control import ControlMode, PointerController, PointerSettings, ScreenArea
@@ -29,6 +30,12 @@ EYES_CLOSED = dict(eye_left=0.05, eye_right=0.05)
 LEFT_WINK = dict(eye_left=0.05, eye_right=0.3)
 
 
+@pytest.fixture(autouse=True)
+def linear_response(monkeypatch):
+    """Estas pruebas miden la mecánica del control con la respuesta lineal de antes."""
+    monkeypatch.setattr("gestia.control.RESPONSE_CURVE", 1.0)
+
+
 def face(**changes: float) -> FaceFeatures:
     return FaceFeatures(**{**NEUTRAL, **changes})
 
@@ -41,7 +48,9 @@ class Session:
         self.engine.configure(default_gesture_settings(), RANGES, DEFAULT_ACTIONS)
         self.mouse = FakeMouse()
         self.controller = PointerController(
-            self.mouse, ScreenArea(0, 0, 1921, 1081), PointerSettings(smoothing=0)
+            self.mouse,
+            ScreenArea(0, 0, 1921, 1081),
+            PointerSettings(smoothing=0, speed=1.0, vertical_speed=1.0, dead_zone_px=4),
         )
         self.ts = 0
 
