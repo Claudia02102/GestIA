@@ -58,12 +58,13 @@ from gestia.feedback import (
     break_message,
     status_for,
 )
-from gestia.games import ScoreStore
+from gestia.games import GameTrigger, ScoreStore
 from gestia.gestures import (
     ACTION_TEXT,
     GESTURES,
     Action,
     GestureEvent,
+    GestureId,
     acts_while_paused,
     positional_gesture_forming,
     resume_hint,
@@ -105,6 +106,8 @@ LOGGER = logging.getLogger(__name__)
 BREAK_TICK_MS = 1000
 PAUSE_HOTKEY = "<ctrl>+<alt>+p"
 ACTIVE_APP_POLL_MS = 1000
+# P3-77: gesto con el que se juega (más fácil y menos cansado que el guiño).
+GAME_GESTURE = GestureId.PUCKER
 # P3-66: tras abrir el chat, espera a que WhatsApp esté en primer plano para pulsar Enter.
 EMERGENCY_TICK_MS = 250
 SEND_DELAY_MS = 4000
@@ -424,6 +427,7 @@ class MainWindow(QMainWindow):
         self.panel.emergency_test_requested.connect(lambda: self.start_emergency(test=True))
         # P3-71: juegos para practicar con el cursor y el clic de siempre.
         self.games = GamesPage(ScoreStore(self.project_root / "juegos.json"))
+        self.game_trigger = GameTrigger()
         self.panel.insertTab(self.panel.count() - 1, self.games, "Juegos")
         right.addWidget(self.panel, 1)
         self.setCentralWidget(central)
@@ -1138,7 +1142,9 @@ class MainWindow(QMainWindow):
             return []
         if not tracking or packet.features is None or paused:
             self.tilt.reset()
+            self.game_trigger.reset()
             return events
+        events = self._game_gesture(packet, events)
         self.tilt.settings = self.profile.tilt
         if self.tilt.update(packet.features.roll, packet.result.timestamp_ms):
             self.quick_menu_button.toggle()
@@ -1147,6 +1153,29 @@ class MainWindow(QMainWindow):
             self.panel.log_message("Cabeza inclinada: acciones rápidas.")
         # Mientras la cabeza está inclinada, un ojo parece cerrado: los gestos esperan.
         return [] if self.tilt.forming else events
+
+    def _game_gesture(
+        self, packet: DisplayPacket, events: list[GestureEvent]
+    ) -> list[GestureEvent]:
+        """P3-77: con un juego abierto, fruncir los labios pulsa en el juego.
+
+        Se dispara al superar el umbral (sin esperar el «sostener»), y su acción de siempre
+        (desplazamiento, por defecto) no se ejecuta mientras se juega.
+        """
+        window = self.games.playing
+        if window is None:
+            self.game_trigger.reset()
+            return events
+        settings = self.profile.gestures.get(GAME_GESTURE)
+        value = packet.gestures.activations.get(GAME_GESTURE)
+        if (
+            settings is not None
+            and settings.enabled
+            and self.game_trigger.update(value, settings.threshold, packet.result.timestamp_ms)
+        ):
+            window.gesture_press()
+            self.status_indicator.flash("Juego")
+        return [event for event in events if event.gesture is not GAME_GESTURE]
 
     def _emergency_contact(self) -> str:
         settings = self.profile.emergency

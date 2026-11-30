@@ -265,6 +265,43 @@ class TargetGame:
         return False
 
 
+# --- Gesto de juego (fruncir los labios) -----------------------------------------------------
+
+
+class GameTrigger:
+    """Dispara en cuanto el gesto supera su umbral, sin esperar el «sostener» del mapeo.
+
+    En los juegos importa la rapidez: el pájaro debe subir al fruncir los labios, no 400 ms
+    después. Para volver a disparar hay que relajar el gesto (histéresis) y respetar un intervalo
+    mínimo, así un gesto sostenido no dispara en ráfaga.
+    """
+
+    RELEASE_RATIO = 0.6
+    MIN_INTERVAL_MS = 220
+
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self._armed = True
+        self._last_ms: int | None = None
+
+    def update(self, value: float | None, threshold: float, timestamp_ms: int) -> bool:
+        if value is None:
+            self._armed = True
+            return False
+        if value < threshold * self.RELEASE_RATIO:
+            self._armed = True
+            return False
+        if value < threshold or not self._armed:
+            return False
+        if self._last_ms is not None and timestamp_ms - self._last_ms < self.MIN_INTERVAL_MS:
+            return False
+        self._armed = False
+        self._last_ms = timestamp_ms
+        return True
+
+
 # --- Mejores puntajes ----------------------------------------------------------------------
 
 
