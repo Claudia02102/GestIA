@@ -1274,7 +1274,7 @@ class MainWindow(QMainWindow):
         else:
             window.inform(
                 "No se pudo abrir WhatsApp",
-                "Revise el número en Ajustes → Atajos y auxilio e instale WhatsApp Desktop.",
+                "Revise el número en Ajustes → Auxilio e instale WhatsApp Desktop.",
             )
             self.panel.log_message("Auxilio: no se pudo abrir WhatsApp.")
         self.emergency_close_timer.start(RESULT_VISIBLE_MS * 2)

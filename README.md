@@ -58,9 +58,9 @@ El Sprint 8 añade cuenta y licencia, y tres funciones de accesibilidad:
 | Historia | Qué incluye |
 |---|---|
 | P3-62 Inicio de sesión y licencia | La versión instalada pide, la primera vez, el correo y la contraseña de la cuenta creada en la landing (el mismo proyecto de Supabase). Si la cuenta tiene la compra, el equipo queda activado (máximo 3). Luego **funciona sin internet**: solo vuelve a validar cada 30 días (y renueva sola en los últimos 7 días si hay conexión). Se guarda cifrado con DPAPI el token de sesión, nunca la contraseña. En desarrollo no se pide salvo con `GESTIA_REQUIRE_LICENSE=1`. |
-| P3-64 Inclinar la cabeza → acciones rápidas | Inclinar la cabeza hacia un hombro (18° por defecto) y mantenerla medio segundo abre el menú; el mismo gesto lo cierra. Mientras la cabeza está inclinada el cursor se fija y los demás gestos esperan (evita guiños falsos). Se ajusta en **Atajos y auxilio**. |
+| P3-64 Inclinar la cabeza → acciones rápidas | Inclinar la cabeza hacia un hombro (18° por defecto) y mantenerla medio segundo abre el menú; el mismo gesto lo cierra. Mientras la cabeza está inclinada el cursor se fija y los demás gestos esperan (evita guiños falsos). Se ajusta en **Auxilio**. |
 | P3-65 YouTube | Botón **YouTube** en las acciones rápidas: abre youtube.com en el navegador predeterminado. |
-| P3-66 Gesto de auxilio | Con un contacto configurado en **Atajos y auxilio**, mantener las cejas levantadas 3 s muestra una confirmación grande: abrir la boca o pulsar **Sí, enviar** abre WhatsApp Desktop en el chat del contacto y envía el mensaje de auxilio (sin WhatsApp Desktop, abre WhatsApp Web con el mensaje listo). Si no se confirma, se cancela sola a los 10 s. Funciona también en pausa. Soltar las cejas antes de 3 s recentra como siempre. No hace llamadas. |
+| P3-66 Gesto de auxilio | Con un contacto configurado en **Auxilio**, mantener las cejas levantadas 3 s muestra una confirmación grande: abrir la boca o pulsar **Sí, enviar** abre WhatsApp Desktop en el chat del contacto y envía el mensaje de auxilio (sin WhatsApp Desktop, abre WhatsApp Web con el mensaje listo). Si no se confirma, se cancela sola a los 10 s. Funciona también en pausa. Soltar las cejas antes de 3 s recentra como siempre. No hace llamadas. |
 
 El Sprint 9 suma comodidad y práctica:
 

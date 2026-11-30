@@ -115,7 +115,7 @@ class GesturePanel(QTabWidget):
         self.addTab(self._build_pointer_page(), "Puntero")
         self.addTab(self._build_keyboard_page(), "Teclado")
         self.addTab(self._build_feedback_page(), "Avisos")
-        self.addTab(self._build_assist_page(), "Atajos y auxilio")
+        self.addTab(self._build_assist_page(), "Auxilio")
 
         self.events = QListWidget()
         self.addTab(self.events, "Eventos")
