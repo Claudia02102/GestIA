@@ -6,6 +6,7 @@ asistente se completa sin teclado ni ratón.
 
 from __future__ import annotations
 
+import math
 import statistics
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
@@ -28,6 +29,14 @@ MIN_GESTURE_DELTA = {
     GestureId.PUCKER: 0.025,
 }
 CORNERS = ("top_left", "top_right", "bottom_left", "bottom_right")
+# P3-76: versión de la medida de la cabeza. 2 = pose 3D en radianes (antes, razones entre puntos).
+# Una calibración de otra versión no sirve: sus rangos están en otras unidades.
+HEAD_VERSION = 2
+# P3-79: tope del rango útil de cada eje (radianes, desde el reposo). En la calibración se tiende a
+# exagerar el giro; luego, al usar el equipo, se gira mucho menos y el cursor no llegaba a los
+# bordes. Con el tope, el borde queda a un giro cómodo; con poca movilidad se conserva el rango.
+MAX_YAW_SPAN = 0.22  # ~13°
+MAX_PITCH_SPAN = 0.17  # ~10°
 CORNER_ZONE = 0.05
 
 
@@ -39,9 +48,11 @@ class AxisRange:
     negative: float
     positive: float
 
-    def to_unit(self, value: float, reach: float) -> float:
+    def to_unit(self, value: float, reach: float, max_span: float | None = None) -> float:
         towards_negative = (value - self.neutral) * (self.negative - self.neutral) > 0
         span = (self.negative if towards_negative else self.positive) - self.neutral
+        if max_span is not None and abs(span) > max_span:
+            span = math.copysign(max_span, span)
         offset = 0.0 if abs(span) < 1e-9 else min((value - self.neutral) / span / reach, 1.0)
         return 0.5 - 0.5 * offset if towards_negative else 0.5 + 0.5 * offset
 
@@ -57,7 +68,10 @@ class HeadCalibration:
 
     def to_pointer(self, features: FaceFeatures, reach: float) -> tuple[float, float]:
         """Posición normalizada [0,1]² del puntero; el reposo corresponde al centro."""
-        return self.yaw.to_unit(features.yaw, reach), self.pitch.to_unit(features.pitch, reach)
+        return (
+            self.yaw.to_unit(features.yaw, reach, MAX_YAW_SPAN),
+            self.pitch.to_unit(features.pitch, reach, MAX_PITCH_SPAN),
+        )
 
     def recentered(self, yaw: float, pitch: float) -> HeadCalibration:
         return HeadCalibration(self.yaw.shifted(yaw), self.pitch.shifted(pitch))
@@ -68,6 +82,11 @@ class Calibration:
     head: HeadCalibration
     gestures: dict[GestureId, SignalRange] = field(default_factory=dict)
     calibrated_at: str = ""
+    head_version: int = HEAD_VERSION
+
+    @property
+    def current(self) -> bool:
+        return self.head_version == HEAD_VERSION
 
     def to_dict(self) -> dict[str, Any]:
         def axis(item: AxisRange) -> dict[str, float]:
@@ -75,6 +94,7 @@ class Calibration:
 
         return {
             "calibrated_at": self.calibrated_at,
+            "head_version": self.head_version,
             "head": {"yaw": axis(self.head.yaw), "pitch": axis(self.head.pitch)},
             "gestures": {
                 str(gesture): {"neutral": item.neutral, "peak": item.peak}
@@ -96,6 +116,8 @@ class Calibration:
                 if gesture in GestureId.__members__.values()
             },
             calibrated_at=str(raw.get("calibrated_at", "")),
+            # Las calibraciones anteriores a P3-76 no tienen este campo.
+            head_version=int(raw.get("head_version", 1)),
         )
 
 

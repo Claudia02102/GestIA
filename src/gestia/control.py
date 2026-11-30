@@ -47,9 +47,14 @@ class ScreenArea:
 @dataclass(slots=True)
 class PointerSettings:
     enabled: bool = True
-    speed: float = 1.0
-    smoothing: int = 5
-    dead_zone_px: int = 4
+    # P3-73/P3-79: junto con el tope de rango de la calibración, el borde queda a ~7° de giro
+    # a los lados y ~5° en vertical (al mirar un borde, los ojos hacen parte del trabajo).
+    speed: float = 1.4
+    # Mover la cabeza arriba y abajo cuesta más que a los lados: el eje vertical rinde más.
+    vertical_speed: float = 1.1
+    smoothing: int = 8
+    # Zona de reposo: con la cabeza quieta, el cursor no se mueve hasta salir de este radio.
+    dead_zone_px: int = 26
     dwell_enabled: bool = False
     dwell_ms: int = 1200
     dwell_radius_px: int = 30
@@ -69,19 +74,55 @@ class PointerSettings:
             raise ValueError("Los ajustes del puntero deben ser números enteros")
         if not 0.5 <= self.speed <= 3.0:
             raise ValueError("La velocidad debe estar entre 0,5 y 3")
+        if isinstance(self.vertical_speed, bool) or not 0.5 <= self.vertical_speed <= 2.5:
+            raise ValueError("La velocidad vertical debe estar entre 0,5 y 2,5")
         if not 0 <= self.smoothing <= 10 or not 1 <= self.scroll_speed <= 10:
             raise ValueError("Suavizado o velocidad de desplazamiento fuera de rango")
         if self.dead_zone_px < 0 or self.dwell_ms < 200 or self.dwell_radius_px < 1:
             raise ValueError("Zona muerta o permanencia fuera de rango")
 
 
-def apply_speed(pointer: tuple[float, float], speed: float) -> tuple[float, float]:
+# P3-73: curva de respuesta. Cerca del centro el cursor va más despacio (precisión para apuntar)
+# y lejos acelera (menos giro para cruzar la pantalla).
+RESPONSE_CURVE = 1.15
+
+
+def _shape(value: float, gain: float) -> float:
+    offset = (value - 0.5) * 2 * gain
+    magnitude = min(abs(offset), 1.0) ** RESPONSE_CURVE
+    return 0.5 + 0.5 * math.copysign(magnitude, offset)
+
+
+# P3-78: a menos de esta fracción de la pantalla de un borde, el cursor se pega al borde. Así se
+# alcanzan las esquinas (Inicio, cerrar ventana) y las barras de desplazamiento sin forzar.
+EDGE_MAGNET = 0.015
+
+
+def snap_to_edges(pointer: tuple[float, float], margin: float = EDGE_MAGNET) -> tuple[float, float]:
+    def snap(value: float) -> float:
+        value = min(max(value, 0.0), 1.0)
+        if value <= margin:
+            return 0.0
+        if value >= 1.0 - margin:
+            return 1.0
+        return value
+
+    return snap(pointer[0]), snap(pointer[1])
+
+
+def apply_speed(
+    pointer: tuple[float, float], speed: float, vertical: float = 1.0
+) -> tuple[float, float]:
     """Amplía el desplazamiento respecto del centro: más velocidad, menos giro necesario."""
     x, y = pointer
-    return (
-        min(max(0.5 + (x - 0.5) * speed, 0.0), 1.0),
-        min(max(0.5 + (y - 0.5) * speed, 0.0), 1.0),
-    )
+    return _shape(x, speed), _shape(y, speed * vertical)
+
+
+# Respuesta del filtro a la velocidad. Más alta reacciona al ruido de la detección como si fuera
+# movimiento y el cursor tiembla; con 1 no tiembla y no añade retardo (simulación con ruido real).
+POINTER_BETA = 1.0
+# Tiempo casi quieto tras el cual el cursor vuelve a la zona de reposo.
+REST_MS = 250
 
 
 class OneEuroFilter:
@@ -143,7 +184,9 @@ class PointerController:
         self.paused = False
         self.mode = ControlMode.NORMAL
         self.position: tuple[int, int] | None = None
-        self._filters = (OneEuroFilter(1.0), OneEuroFilter(1.0))
+        self._filters = (OneEuroFilter(1.0, POINTER_BETA), OneEuroFilter(1.0, POINTER_BETA))
+        self._resting = True
+        self._still_since_ms: int | None = None
         self._drag_origin: tuple[int, int] | None = None
         self._dwell_anchor: tuple[int, int] | None = None
         self._dwell_since_ms: int | None = None
@@ -153,7 +196,7 @@ class PointerController:
 
     def configure(self, settings: PointerSettings) -> None:
         self.settings = settings
-        cutoff = 3.0 / settings.smoothing if settings.smoothing else 0.0
+        cutoff = 1.5 / settings.smoothing if settings.smoothing else 0.0
         for item in self._filters:
             item.min_cutoff = cutoff
             item.reset()
@@ -169,8 +212,42 @@ class PointerController:
     def _reset_motion(self) -> None:
         for item in self._filters:
             item.reset()
+        self._resting, self._still_since_ms = True, None
         self._dwell_anchor, self._dwell_since_ms, self._dwell_fired = None, None, False
         self._scroll_rest = [0.0, 0.0]
+
+    def _should_move(self, target: tuple[int, int], timestamp_ms: int) -> bool:
+        """Zona de reposo con histéresis (P3-73).
+
+        Quieto, el cursor no tiembla: solo arranca si el objetivo sale del radio de la zona.
+        En movimiento sigue a la cabeza píxel a píxel; cuando casi no se mueve durante
+        ``REST_MS`` vuelve a quedar en reposo.
+        """
+        if self.position is None:
+            return True
+        distance = math.dist(target, self.position)
+        zone = self.settings.dead_zone_px
+        if self._resting:
+            if distance < zone and not self._at_edge(target):
+                return False
+            self._resting, self._still_since_ms = False, None
+            return True
+        if distance < max(1.0, zone / 3):
+            if self._still_since_ms is None:
+                self._still_since_ms = timestamp_ms
+            elif timestamp_ms - self._still_since_ms >= REST_MS:
+                self._resting = True
+            return distance >= 1.0
+        self._still_since_ms = None
+        return True
+
+    def _at_edge(self, target: tuple[int, int]) -> bool:
+        """El objetivo está en un borde: se va allí aunque esté dentro de la zona de reposo."""
+        s = self.screen
+        return target[0] in (s.left, s.left + s.width - 1) or target[1] in (
+            s.top,
+            s.top + s.height - 1,
+        )
 
     def toggle_pause(self) -> None:
         self.paused = not self.paused
@@ -228,11 +305,15 @@ class PointerController:
                 self._scroll(pointer)
                 return ControlStatus(self.mode, self.position, executed=tuple(executed))
 
+        # P3-78: primero se suaviza y después se amplifica y se recorta. Al revés, el filtro se
+        # acercaba al borde cada vez más lento sin llegar nunca, y la zona de reposo lo congelaba
+        # a unos píxeles: quedaba un margen invisible en los cuatro lados.
+        smoothed = self._smooth(pointer, timestamp_ms)
         target = self.screen.to_pixels(
-            *self._smooth(apply_speed(pointer, self.settings.speed), timestamp_ms)
+            *snap_to_edges(apply_speed(smoothed, self.settings.speed, self.settings.vertical_speed))
         )
         moved = self.position is None or (
-            not hold_position and math.dist(target, self.position) >= self.settings.dead_zone_px
+            not hold_position and self._should_move(target, timestamp_ms)
         )
         if moved:
             self.position = target

@@ -71,9 +71,9 @@ class PracticeBoard(QWidget):
             )
             done = target.id in self.done
             if done:
-                pen, brush, text = p.success, "#14532d", "✔"
+                pen, brush, text = p.success, p.surface, "✔"
             elif target.id == self.hovered:
-                pen, brush, text = p.accent, "#7c2d12", target.label
+                pen, brush, text = p.accent, p.accent_soft, target.label
             else:
                 pen, brush, text = "#9aa1a9", p.surface, target.label
             if target.id == EXIT_TARGET and not done:
@@ -131,7 +131,7 @@ class TutorialDialog(QDialog):
         self.lessons_list.setStyleSheet(
             f"QListWidget {{ background: {p.surface}; color: {p.text}; font-size: 15px; "
             f"border: 1px solid {p.border}; border-radius: 12px; }}"
-            f"QListWidget::item:selected {{ background: {p.accent_soft}; color: {p.accent}; }}"
+            f"QListWidget::item:selected {{ background: {p.accent_soft}; color: {p.accent_text}; }}"
         )
         for lesson in session.lessons:
             self.lessons_list.addItem(QListWidgetItem(lesson.title))
@@ -140,7 +140,10 @@ class TutorialDialog(QDialog):
 
         center = QVBoxLayout()
         self.counter = QLabel()
-        self.counter.setStyleSheet(f"font-size: 16px; color: {p.accent}; font-weight: 700;")
+        self.counter.setStyleSheet(
+            f"font-size: 14px; color: {p.accent_text}; font-weight: 600; "
+            f"font-family: {theme.MONO_FAMILY}; letter-spacing: 1px;"
+        )
         self.title = QLabel()
         self.title.setWordWrap(True)
         self.title.setStyleSheet("font-size: 30px; font-weight: 700;")

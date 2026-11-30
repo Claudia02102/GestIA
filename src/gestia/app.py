@@ -61,6 +61,38 @@ def use_bundled_model(config: AppConfig, project_root: Path) -> None:
         config.vision.model_path = str(bundled_path(config.vision.model_path))
 
 
+APP_ID = "GestIA.Escritorio"
+
+
+def app_icon_path() -> Path:
+    """Ícono de la carita (diseño de la landing, tools/make_icon.py), dentro del paquete."""
+    return Path(__file__).resolve().parent / "assets" / "gestia.png"
+
+
+def set_windows_app_id() -> None:
+    """P3-72: Windows agrupa la ventana bajo GestIA (y su ícono), no bajo python.exe.
+
+    Debe llamarse antes de crear la QApplication.
+    """
+    if sys.platform != "win32":
+        return
+    import ctypes
+
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)  # type: ignore[attr-defined]
+    except (AttributeError, OSError):
+        logging.getLogger(__name__).warning("No se pudo fijar el AppUserModelID")
+
+
+def apply_app_icon(application: object) -> None:
+    """P3-72: ícono de la carita en la ventana, la barra de tareas y los diálogos."""
+    from PySide6.QtGui import QIcon
+
+    icon = QIcon(str(app_icon_path()))
+    if not icon.isNull():
+        application.setWindowIcon(icon)  # type: ignore[attr-defined]
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(
         level=logging.INFO,
@@ -106,8 +138,10 @@ def main(argv: list[str] | None = None) -> int:
 
     from gestia.ui import MainWindow
 
+    set_windows_app_id()
     application = QApplication(sys.argv[:1])
     locale.setlocale(locale.LC_NUMERIC, "C")
+    apply_app_icon(application)
 
     # P3-62: la versión instalada pide iniciar sesión con una cuenta que tenga licencia.
     from gestia.license import create_manager, license_required

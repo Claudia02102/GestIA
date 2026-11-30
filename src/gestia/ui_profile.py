@@ -115,7 +115,7 @@ class GesturePanel(QTabWidget):
         self.addTab(self._build_pointer_page(), "Puntero")
         self.addTab(self._build_keyboard_page(), "Teclado")
         self.addTab(self._build_feedback_page(), "Avisos")
-        self.addTab(self._build_assist_page(), "Atajos y auxilio")
+        self.addTab(self._build_assist_page(), "Auxilio")
 
         self.events = QListWidget()
         self.addTab(self.events, "Eventos")
@@ -280,6 +280,9 @@ class GesturePanel(QTabWidget):
         self.speed = QSlider(Qt.Orientation.Horizontal)
         self.speed.setRange(5, 30)
         self.speed_label = QLabel()
+        self.vertical_speed = QSlider(Qt.Orientation.Horizontal)
+        self.vertical_speed.setRange(5, 25)
+        self.vertical_speed_label = QLabel()
         self.smoothing = QSlider(Qt.Orientation.Horizontal)
         self.smoothing.setRange(0, 10)
         self.smoothing_label = QLabel()
@@ -298,22 +301,26 @@ class GesturePanel(QTabWidget):
         self.scroll_speed.setRange(1, 10)
         form.addRow("Velocidad:", self.speed)
         form.addRow("", self.speed_label)
+        form.addRow("Velocidad vertical:", self.vertical_speed)
+        form.addRow("", self.vertical_speed_label)
         form.addRow("Suavizado:", self.smoothing)
         form.addRow("", self.smoothing_label)
-        form.addRow("Zona muerta:", self.dead_zone)
+        form.addRow("Zona de reposo:", self.dead_zone)
         form.addRow(self.dwell)
         form.addRow("Tiempo de permanencia:", self.dwell_ms)
         form.addRow("Radio de permanencia:", self.dwell_radius)
         form.addRow("Velocidad de desplazamiento:", self.scroll_speed)
         note = QLabel(
-            "Más velocidad = menos giro de cabeza para recorrer la pantalla. Más suavizado = "
-            "menos temblor, algo más de retardo. La zona muerta evita que el cursor se mueva "
-            "con la cabeza quieta. Modo desplazamiento: active su gesto y aleje la cabeza del "
+            "Más velocidad = menos giro de cabeza para recorrer la pantalla; cerca del centro el "
+            "cursor va más lento para apuntar con precisión. La velocidad vertical se suma a la "
+            "general (mover la cabeza arriba y abajo cansa más). Más suavizado = menos temblor, "
+            "algo más de retardo. Con la cabeza quieta, el cursor no se mueve hasta salir de la "
+            "zona de reposo. Modo desplazamiento: active su gesto y aleje la cabeza del "
             "centro; repita el gesto (o el de clic izquierdo) para salir."
         )
         note.setWordWrap(True)
         form.addRow(note)
-        for slider in (self.speed, self.smoothing, self.scroll_speed):
+        for slider in (self.speed, self.vertical_speed, self.smoothing, self.scroll_speed):
             slider.valueChanged.connect(self._pointer_changed)
         for spin in (self.dead_zone, self.dwell_ms, self.dwell_radius):
             spin.valueChanged.connect(self._pointer_changed)
@@ -613,6 +620,7 @@ class GesturePanel(QTabWidget):
 
     def _pointer_labels(self) -> None:
         self.speed_label.setText(f"× {self.speed.value() / 10:.1f}")
+        self.vertical_speed_label.setText(f"× {self.vertical_speed.value() / 10:.1f} adicional")
         level = self.smoothing.value()
         self.smoothing_label.setText("Sin suavizado" if level == 0 else f"Nivel {level}")
         for widget in (self.dwell_ms, self.dwell_radius):
@@ -624,6 +632,7 @@ class GesturePanel(QTabWidget):
             return
         pointer = self.profile.pointer
         pointer.speed = self.speed.value() / 10
+        pointer.vertical_speed = self.vertical_speed.value() / 10
         pointer.smoothing = self.smoothing.value()
         pointer.dead_zone_px = self.dead_zone.value()
         pointer.dwell_enabled = self.dwell.isChecked()
@@ -643,6 +652,7 @@ class GesturePanel(QTabWidget):
                 self._update_label(gesture)
             pointer = profile.pointer
             self.speed.setValue(round(pointer.speed * 10))
+            self.vertical_speed.setValue(round(pointer.vertical_speed * 10))
             self.smoothing.setValue(pointer.smoothing)
             self.dead_zone.setValue(pointer.dead_zone_px)
             self.dwell.setChecked(pointer.dwell_enabled)

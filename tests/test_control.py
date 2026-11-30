@@ -1,3 +1,5 @@
+import pytest
+
 from gestia.control import (
     Button,
     ControlMode,
@@ -11,6 +13,12 @@ from gestia.gestures import Action, GestureEvent, GestureId
 
 SCREEN = ScreenArea(0, 0, 1921, 1081)
 CENTER = (0.5, 0.5)
+
+
+@pytest.fixture(autouse=True)
+def linear_response(monkeypatch):
+    """Estas pruebas miden la mecánica del control con la respuesta lineal de antes."""
+    monkeypatch.setattr("gestia.control.RESPONSE_CURVE", 1.0)
 
 
 class FakeMouse:
@@ -47,7 +55,7 @@ def event(action: Action) -> GestureEvent:
 
 def make(**settings) -> tuple[PointerController, FakeMouse]:
     mouse = FakeMouse()
-    values = {"smoothing": 0, **settings}
+    values = {"smoothing": 0, "speed": 1.0, "vertical_speed": 1.0, "dead_zone_px": 4, **settings}
     return PointerController(mouse, SCREEN, PointerSettings(**values)), mouse
 
 
@@ -83,7 +91,7 @@ def test_still_head_does_not_move_cursor() -> None:
 
 def test_speed_reduces_head_motion_needed() -> None:
     assert apply_speed((0.75, 0.5), 2.0) == (1.0, 0.5)
-    assert apply_speed((0.6, 0.4), 1.0) == (0.6, 0.4)
+    assert apply_speed((0.6, 0.4), 1.0) == pytest.approx((0.6, 0.4))
     controller, mouse = make(speed=2.0)
     controller.update((0.75, 0.5), (), 0)
     assert mouse.position == (1920, 540)

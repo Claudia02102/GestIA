@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import threading
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -57,12 +58,13 @@ from gestia.feedback import (
     break_message,
     status_for,
 )
-from gestia.games import ScoreStore
+from gestia.games import GameTrigger, ScoreStore
 from gestia.gestures import (
     ACTION_TEXT,
     GESTURES,
     Action,
     GestureEvent,
+    GestureId,
     acts_while_paused,
     positional_gesture_forming,
     resume_hint,
@@ -89,12 +91,23 @@ from gestia.ui_widgets import (
     StatusIndicator,
     ToggleSwitch,
 )
+from gestia.updates import (
+    STATE_FILE,
+    CheckSchedule,
+    UpdateError,
+    UpdateInfo,
+    check_latest,
+    fetch_json,
+    utcnow,
+)
 from gestia.worker import PipelineWorker
 
 LOGGER = logging.getLogger(__name__)
 BREAK_TICK_MS = 1000
 PAUSE_HOTKEY = "<ctrl>+<alt>+p"
 ACTIVE_APP_POLL_MS = 1000
+# P3-77: gesto con el que se juega (más fácil y menos cansado que el guiño).
+GAME_GESTURE = GestureId.PUCKER
 # P3-66: tras abrir el chat, espera a que WhatsApp esté en primer plano para pulsar Enter.
 EMERGENCY_TICK_MS = 250
 SEND_DELAY_MS = 4000
@@ -161,6 +174,12 @@ STATE_TEXT = {
 }
 
 
+class UpdateBridge(QObject):
+    """Lleva al hilo de la interfaz el resultado de la comprobación en segundo plano (P3-75)."""
+
+    finished = Signal(object, bool)  # UpdateInfo o UpdateError, ¿la pidió la persona?
+
+
 class MainWindow(QMainWindow):
     def __init__(self, config: AppConfig, project_root: Path, autostart: bool = False) -> None:
         super().__init__()
@@ -185,6 +204,13 @@ class MainWindow(QMainWindow):
         self.tracking_state = TrackingState.STOPPED
         self.control_mode: ControlMode | None = None
         self.status_indicator = StatusIndicator()
+        # P3-75: buscar actualizaciones (a mano, o sola una vez al día en la versión instalada).
+        self.update_fetch = fetch_json
+        self.update_schedule = CheckSchedule(project_root / STATE_FILE)
+        self.update_bridge = UpdateBridge()
+        self.update_bridge.finished.connect(self._update_checked)
+        self.update_info: UpdateInfo | None = None
+        self._update_running = False
         # P3-70: al minimizar, un ícono grande abajo a la izquierda vuelve a abrir la ventana.
         self.restore_bubble = RestoreBubble()
         self.restore_bubble.clicked.connect(self.restore_from_bubble)
@@ -223,6 +249,10 @@ class MainWindow(QMainWindow):
         self.active_app_timer.timeout.connect(self._show_active_app)
         self.active_app_timer.start()
         self._show_active_app()
+        from gestia.paths import is_installed
+
+        if is_installed():
+            QTimer.singleShot(4000, lambda: self.check_updates(manual=False))
         if autostart:
             # Arranque con Windows: la cámara se abre sola para usar el equipo sin ayuda.
             QTimer.singleShot(800, self.start_tracking)
@@ -397,6 +427,7 @@ class MainWindow(QMainWindow):
         self.panel.emergency_test_requested.connect(lambda: self.start_emergency(test=True))
         # P3-71: juegos para practicar con el cursor y el clic de siempre.
         self.games = GamesPage(ScoreStore(self.project_root / "juegos.json"))
+        self.game_trigger = GameTrigger()
         self.panel.insertTab(self.panel.count() - 1, self.games, "Juegos")
         right.addWidget(self.panel, 1)
         self.setCentralWidget(central)
@@ -417,7 +448,7 @@ class MainWindow(QMainWindow):
         brand = QLabel()
         brand.setObjectName("brand")
         self.brand_label = brand
-        tagline = QLabel("ACCESIBILIDAD · GESTOS FACIALES · IA")
+        tagline = QLabel("SIN INTERNET · PROCESAMIENTO LOCAL")
         tagline.setObjectName("pill")
         self.dark_switch = ToggleSwitch("Modo oscuro")
         self.dark_switch.toggled.connect(self._dark_toggled)
@@ -429,6 +460,11 @@ class MainWindow(QMainWindow):
         bar.addSpacing(8)
         bar.addWidget(tagline)
         bar.addStretch()
+        self.update_button = QPushButton("Buscar actualizaciones")
+        self.update_button.setToolTip("Comprueba si hay una versión nueva de GestIA")
+        self.update_button.clicked.connect(lambda: self.check_updates(manual=True))
+        bar.addWidget(self.update_button)
+        bar.addSpacing(16)
         self.autostart_switch = ToggleSwitch("Iniciar con Windows")
         self.autostart_switch.setChecked(self.autostart.is_enabled())
         self.autostart_switch.setEnabled(self.autostart.available)
@@ -1027,7 +1063,11 @@ class MainWindow(QMainWindow):
         calibration = self.profile.calibration
         pointer = self._raw_pointer(packet)
         self.pointer.set_pointer(
-            None if pointer is None else apply_speed(pointer, self.profile.pointer.speed)
+            None
+            if pointer is None
+            else apply_speed(
+                pointer, self.profile.pointer.speed, self.profile.pointer.vertical_speed
+            )
         )
         if tracking and calibration is None and not self.wizard_offered:
             self.open_calibration()
@@ -1102,7 +1142,9 @@ class MainWindow(QMainWindow):
             return []
         if not tracking or packet.features is None or paused:
             self.tilt.reset()
+            self.game_trigger.reset()
             return events
+        events = self._game_gesture(packet, events)
         self.tilt.settings = self.profile.tilt
         if self.tilt.update(packet.features.roll, packet.result.timestamp_ms):
             self.quick_menu_button.toggle()
@@ -1111,6 +1153,29 @@ class MainWindow(QMainWindow):
             self.panel.log_message("Cabeza inclinada: acciones rápidas.")
         # Mientras la cabeza está inclinada, un ojo parece cerrado: los gestos esperan.
         return [] if self.tilt.forming else events
+
+    def _game_gesture(
+        self, packet: DisplayPacket, events: list[GestureEvent]
+    ) -> list[GestureEvent]:
+        """P3-77: con un juego abierto, fruncir los labios pulsa en el juego.
+
+        Se dispara al superar el umbral (sin esperar el «sostener»), y su acción de siempre
+        (desplazamiento, por defecto) no se ejecuta mientras se juega.
+        """
+        window = self.games.playing
+        if window is None:
+            self.game_trigger.reset()
+            return events
+        settings = self.profile.gestures.get(GAME_GESTURE)
+        value = packet.gestures.activations.get(GAME_GESTURE)
+        if (
+            settings is not None
+            and settings.enabled
+            and self.game_trigger.update(value, settings.threshold, packet.result.timestamp_ms)
+        ):
+            window.gesture_press()
+            self.status_indicator.flash("Juego")
+        return [event for event in events if event.gesture is not GAME_GESTURE]
 
     def _emergency_contact(self) -> str:
         settings = self.profile.emergency
@@ -1209,7 +1274,7 @@ class MainWindow(QMainWindow):
         else:
             window.inform(
                 "No se pudo abrir WhatsApp",
-                "Revise el número en Ajustes → Atajos y auxilio e instale WhatsApp Desktop.",
+                "Revise el número en Ajustes → Auxilio e instale WhatsApp Desktop.",
             )
             self.panel.log_message("Auxilio: no se pudo abrir WhatsApp.")
         self.emergency_close_timer.start(RESULT_VISIBLE_MS * 2)
@@ -1252,7 +1317,13 @@ class MainWindow(QMainWindow):
     def _pointer_for(self, packet: DisplayPacket) -> tuple[float, float] | None:
         """Puntero normalizado con la velocidad del perfil, como el cursor real."""
         pointer = self._raw_pointer(packet)
-        return None if pointer is None else apply_speed(pointer, self.profile.pointer.speed)
+        return (
+            None
+            if pointer is None
+            else apply_speed(
+                pointer, self.profile.pointer.speed, self.profile.pointer.vertical_speed
+            )
+        )
 
     def _render_frame(self, packet: DisplayPacket) -> None:
         import cv2
@@ -1333,6 +1404,79 @@ class MainWindow(QMainWindow):
         self.recenter_button.setEnabled(False)
         self.tutorial_button.setEnabled(False)
         self.practice_button.setEnabled(False)
+
+    # --- Actualizaciones (P3-75) -------------------------------------------------------------
+
+    def check_updates(self, manual: bool) -> None:
+        if self.update_info is not None and self.update_info.available and manual:
+            self._offer_update(self.update_info)
+            return
+        if self._update_running:
+            return
+        now = utcnow()
+        if not manual and not self.update_schedule.due(now):
+            return
+        self._update_running = True
+        if manual:
+            self.update_button.setEnabled(False)
+            self.update_button.setText("Buscando…")
+        fetch = self.update_fetch
+
+        def work() -> None:
+            try:
+                result: UpdateInfo | UpdateError = check_latest(fetch)
+            except UpdateError as exc:
+                result = exc
+            self.update_bridge.finished.emit(result, manual)
+
+        threading.Thread(target=work, name="gestia-updates", daemon=True).start()
+
+    @Slot(object, bool)
+    def _update_checked(self, result: object, manual: bool) -> None:
+        self._update_running = False
+        self.update_button.setEnabled(True)
+        self.update_button.setText("Buscar actualizaciones")
+        if isinstance(result, UpdateError):
+            LOGGER.info("Actualizaciones: %s", result)
+            if manual:
+                QMessageBox.information(self, "Buscar actualizaciones", str(result))
+            return
+        if not isinstance(result, UpdateInfo):
+            return
+        self.update_schedule.mark(utcnow())
+        self.update_info = result
+        if result.available:
+            self.update_button.setText(f"Actualizar a {result.latest}")
+            self.update_button.setProperty("primary", True)
+            self.update_button.style().unpolish(self.update_button)
+            self.update_button.style().polish(self.update_button)
+            self.panel.log_message(f"Hay una versión nueva de GestIA: {result.latest}.")
+            if manual:
+                self._offer_update(result)
+        elif manual:
+            QMessageBox.information(
+                self,
+                "Buscar actualizaciones",
+                f"Ya tienes la última versión de GestIA ({result.current}).",
+            )
+
+    def _offer_update(self, info: UpdateInfo) -> None:
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        from gestia.license import LANDING_URL
+
+        answer = QMessageBox.question(
+            self,
+            "Actualización disponible",
+            f"Hay una versión nueva de GestIA: {info.latest} (tienes la {info.current}).\n\n"
+            "¿Abrir la web para descargarla? Inicia sesión con tu cuenta y, al instalarla, se "
+            "conservan tus perfiles y tu calibración.",
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            url = f"{LANDING_URL.rstrip('/')}/cuenta" if LANDING_URL else info.page_url
+            if url:
+                QDesktopServices.openUrl(QUrl(url))
 
     # --- Ícono flotante al minimizar (P3-70) ----------------------------------------------
 

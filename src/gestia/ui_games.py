@@ -49,10 +49,12 @@ FRAME_MS = 16
 FLAPPY, TARGETS = "pajaro", "tiro"
 GAME_TITLES = {FLAPPY: "Pájaro saltarín", TARGETS: "Tiro al blanco"}
 GAME_HELP = {
-    FLAPPY: "Haz clic (guiño) para que el pájaro suba y pase entre los tubos sin chocar.",
-    TARGETS: "Apunta a las dianas con la cabeza y dispara con un clic (guiño). Tienes 60 s.",
+    FLAPPY: "Frunce los labios (o haz clic) para que el pájaro suba y pase entre los tubos.",
+    TARGETS: "Apunta a las dianas con la cabeza y dispara frunciendo los labios (o con un clic). "
+    "Tienes 60 s.",
 }
 SKY, GROUND, PIPE, PIPE_EDGE = "#bfe3f5", "#e8d9b0", "#4caf50", "#2e7d32"
+BIRD = "#ff6a2b"  # naranja: se distingue bien sobre el cielo celeste del juego
 
 
 def _now_ms() -> int:
@@ -168,7 +170,7 @@ class FlappyCanvas(GameCanvas):
         painter.translate(cx, cy)
         painter.rotate(tilt)
         painter.setPen(QPen(QColor("#9a3412"), 2))
-        painter.setBrush(QColor(theme.ORANGE))
+        painter.setBrush(QColor(BIRD))
         painter.drawEllipse(QPointF(0, 0), r, r)
         painter.setBrush(QColor("#ffffff"))
         painter.drawEllipse(QPointF(r * 0.35, -r * 0.3), r * 0.32, r * 0.32)
@@ -185,10 +187,12 @@ class FlappyCanvas(GameCanvas):
             QRectF(0, 12, self.width(), 60), Qt.AlignmentFlag.AlignHCenter, str(self.game.score)
         )
         if self.game.state is GameState.READY:
-            self._banner(painter, "Pájaro saltarín", "Haz clic (guiño) para empezar")
+            self._banner(painter, "Pájaro saltarín", "Frunce los labios para empezar")
         elif self.game.state is GameState.OVER:
             self._banner(
-                painter, f"¡Chocaste! Puntaje: {self.game.score}", "Haz clic para volver a jugar"
+                painter,
+                f"¡Chocaste! Puntaje: {self.game.score}",
+                "Frunce los labios para volver a jugar",
             )
         painter.end()
 
@@ -240,7 +244,7 @@ class TargetCanvas(GameCanvas):
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(QColor(color))
                 painter.drawEllipse(center, radius * ring, radius * ring)
-            painter.setPen(QPen(QColor(theme.ORANGE), 5))
+            painter.setPen(QPen(QColor(theme.CYAN), 5))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawArc(
                 QRectF(
@@ -267,13 +271,13 @@ class TargetCanvas(GameCanvas):
         )
         painter.drawText(QRectF(20, 12, w - 40, 40), Qt.AlignmentFlag.AlignRight, f"{seconds} s")
         if self.game.state is GameState.READY:
-            self._banner(painter, "Tiro al blanco", "Haz clic (guiño) para empezar")
+            self._banner(painter, "Tiro al blanco", "Frunce los labios para empezar")
         elif self.game.state is GameState.OVER:
             accuracy = round(self.game.accuracy() * 100)
             self._banner(
                 painter,
                 f"¡Tiempo! Aciertos: {self.game.hits}",
-                f"Puntería: {accuracy} %. Haz clic para volver a jugar.",
+                f"Puntería: {accuracy} %. Frunce los labios para volver a jugar.",
             )
         painter.end()
 
@@ -313,6 +317,17 @@ class GameWindow(QDialog):
                 area.x() + (area.width() - self.width()) // 2,
                 area.y() + (area.height() - self.height()) // 2,
             )
+
+    def gesture_press(self) -> None:
+        """P3-77: fruncir los labios = pulsar en el juego, donde esté el cursor."""
+        from PySide6.QtGui import QCursor
+
+        canvas = self.canvas
+        pos = canvas.mapFromGlobal(QCursor.pos())
+        x = min(max(pos.x() / max(1, canvas.width()), 0.0), 1.0)
+        y = min(max(pos.y() / max(1, canvas.height()), 0.0), 1.0)
+        canvas.press(x, y)
+        canvas.update()
 
     def _show_best(self) -> None:
         best = self.store.best(self.game_id, self.speed)
@@ -368,13 +383,20 @@ class GamesPage(QWidget):
             layout.addWidget(card)
             self.play_buttons[game] = button
         note = QLabel(
-            "Los juegos usan tu cursor y tu clic de siempre, así que funcionan con el mapeo de "
-            "tu perfil. Activa «Controlar el cursor del sistema» para jugar con gestos."
+            "Se juega frunciendo los labios: el pájaro sube y en el tiro al blanco disparas donde "
+            "esté el cursor. Mientras juegas, fruncir los labios no hace su acción de siempre. "
+            "También funciona el clic (guiño). Activa «Controlar el cursor del sistema» y calibra "
+            "«Fruncir los labios» para jugar con gestos."
         )
         note.setWordWrap(True)
         note.setObjectName("muted")
         layout.addWidget(note)
         layout.addStretch(1)
+
+    @property
+    def playing(self) -> GameWindow | None:
+        """La ventana de juego abierta, si la hay."""
+        return self.window if self.window is not None and self.window.isVisible() else None
 
     def open_game(self, game: str) -> GameWindow:
         if self.window is not None:

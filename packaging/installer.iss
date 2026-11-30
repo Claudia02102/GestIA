@@ -1,5 +1,5 @@
 ﻿; Instalador de GestIA para Windows 10/11 de 64 bits (P3-24 y P3-25), con Inno Setup 6.
-; Uso: iscc /DAppVersion=0.8.0 packaging\installer.iss  (después de PyInstaller)
+; Uso: iscc /DAppVersion=0.9.0 packaging\installer.iss  (después de PyInstaller)
 ; Resultado: dist\GestIA-Setup.exe
 ;
 ; - Se instala para el usuario actual, sin pedir permisos de administrador.

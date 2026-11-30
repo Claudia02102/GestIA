@@ -38,8 +38,6 @@ def synthetic_face(mouth_gap: float = 0.01, eye_gap: float = 0.03, nose_x: float
 def test_ratios_on_synthetic_face() -> None:
     features = extract_features(synthetic_face(), aspect=1.0)
     assert features is not None
-    assert features.yaw == pytest.approx(0.5)
-    assert features.pitch == pytest.approx(0.5)
     assert features.eye_left == pytest.approx(0.3)
     assert features.eye_right == pytest.approx(0.3)
     assert features.mouth_open == pytest.approx(0.1)
@@ -50,15 +48,17 @@ def test_gestures_move_the_expected_metric() -> None:
     neutral = extract_features(synthetic_face(), 1.0)
     open_mouth = extract_features(synthetic_face(mouth_gap=0.05), 1.0)
     closed_eyes = extract_features(synthetic_face(eye_gap=0.005), 1.0)
-    turned = extract_features(synthetic_face(nose_x=0.6), 1.0)
     assert open_mouth.mouth_open > neutral.mouth_open * 4
     assert closed_eyes.eye_left < neutral.eye_left / 4
-    assert turned.yaw == pytest.approx(0.75)
 
 
 def test_ratios_do_not_depend_on_frame_aspect_for_square_pixels() -> None:
-    wide = extract_features(synthetic_face(), aspect=16 / 9)
-    assert wide.yaw == pytest.approx(0.5)
+    square = extract_features(synthetic_face(), aspect=1.0)
+    wide = extract_features(
+        [(x / (16 / 9) + 0.5 - 0.5 / (16 / 9), y, z) for x, y, z in synthetic_face()], aspect=16 / 9
+    )
+    assert wide.mouth_open == pytest.approx(square.mouth_open)
+    assert wide.smile == pytest.approx(square.smile)
 
 
 def test_incomplete_landmarks_return_none() -> None:
