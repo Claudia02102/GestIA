@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -140,8 +141,13 @@ DEFAULT_DISABLED: frozenset[GestureId] = frozenset()
 
 MIN_SENSITIVITY, MAX_SENSITIVITY = 1, 10
 WINKS = (GestureId.WINK_LEFT, GestureId.WINK_RIGHT)
-WINK_HOLD_MS = 250
-WINK_SENSITIVITY = 7
+WINK_HOLD_MS = 300
+WINK_SENSITIVITY = 6
+# P3-79: al girar la cabeza un ojo parece más cerrado que el otro y daba guiños falsos. Mientras la
+# cabeza se mueve más rápido que esto (rad/s, ~17°/s) y un momento después, los gestos de los ojos
+# esperan: el clic se hace con el cursor quieto.
+HEAD_MOVING_RAD_S = 0.30
+HEAD_SETTLE_MS = 250
 RELEASE_RATIO = 0.7
 # Tras soltar un gesto de la boca, los otros de su grupo esperan: al cerrarla, los labios se
 # juntan y parecen fruncidos (P3-47).
@@ -312,6 +318,8 @@ class GestureEngine:
         self._mouth_open = False
         self._openings: list[int] = []
         self._speaking_until_ms = -1
+        self._last_pose: tuple[float, float, int] | None = None
+        self._moving_until_ms = -1
 
     def configure(
         self,
@@ -338,6 +346,19 @@ class GestureEngine:
         self._mouth_open = False
         self._openings = []
         self._speaking_until_ms = -1
+        self._last_pose = None
+        self._moving_until_ms = -1
+
+    def _head_moving(self, features: FaceFeatures, timestamp_ms: int) -> bool:
+        """La cabeza gira rápido (o acaba de hacerlo): los gestos de los ojos no cuentan."""
+        last = self._last_pose
+        self._last_pose = (features.yaw, features.pitch, timestamp_ms)
+        if last is not None and timestamp_ms > last[2]:
+            dt = (timestamp_ms - last[2]) / 1000.0
+            speed = math.hypot(features.yaw - last[0], features.pitch - last[1]) / dt
+            if speed > HEAD_MOVING_RAD_S:
+                self._moving_until_ms = timestamp_ms + HEAD_SETTLE_MS
+        return timestamp_ms < self._moving_until_ms
 
     def _detect_speech(self, features: FaceFeatures, timestamp_ms: int) -> bool:
         """Varias aperturas cortas de la boca seguidas: la persona habla (P3-22)."""
@@ -376,6 +397,7 @@ class GestureEngine:
             elif activations[leader] >= self._settings[leader].threshold * RELEASE_RATIO:
                 self._group_owner[group] = (leader, timestamp_ms)
         speaking = self._detect_speech(features, timestamp_ms)
+        moving = self._head_moving(features, timestamp_ms)
         events: list[GestureEvent] = []
         for gesture in GESTURES:
             tracker = self._trackers.setdefault(gesture, _Tracker())
@@ -384,8 +406,10 @@ class GestureEngine:
                 continue
             settings, value = self._settings[gesture], activations[gesture]
             group = GESTURES[gesture].group
-            suppressed = (bool(group) and leaders.get(group) != gesture) or (
-                speaking and group == "mouth"
+            suppressed = (
+                (bool(group) and leaders.get(group) != gesture)
+                or (speaking and group == "mouth")
+                or (moving and group == "eyes")
             )
             if value >= settings.threshold and not suppressed:
                 if tracker.active_since_ms is None:

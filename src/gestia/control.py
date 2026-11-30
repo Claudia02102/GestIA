@@ -47,13 +47,13 @@ class ScreenArea:
 @dataclass(slots=True)
 class PointerSettings:
     enabled: bool = True
-    # P3-73: con 1,6 basta ~60 % del giro calibrado para llegar al borde (antes, el 100 %).
-    speed: float = 1.6
+    # P3-73/P3-79: junto con el tope de rango de la calibración, el borde queda a ~9,5° de giro.
+    speed: float = 1.4
     # Mover la cabeza arriba y abajo cuesta más que a los lados: el eje vertical rinde más.
-    vertical_speed: float = 1.15
+    vertical_speed: float = 1.1
     smoothing: int = 6
     # Zona de reposo: con la cabeza quieta, el cursor no se mueve hasta salir de este radio.
-    dead_zone_px: int = 14
+    dead_zone_px: int = 20
     dwell_enabled: bool = False
     dwell_ms: int = 1200
     dwell_radius_px: int = 30

@@ -36,7 +36,7 @@ from gestia.keyboard import KeyboardSettings
 from gestia.theme import AppearanceSettings
 
 LOGGER = logging.getLogger(__name__)
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 INDEX_FILE = "index.json"
 EXPORT_FORMAT = "gestia-profile"
 EXPORT_VERSION = 1
@@ -214,10 +214,15 @@ class Profile:
 # los conserve tal cual (nadie los cambió) recibe los nuevos; lo ajustado a mano se respeta.
 # Por versión de origen: {campo: (valor de entonces, valor nuevo)}.
 _OLD_POINTER = {
-    8: {"speed": (1.0, 1.6), "smoothing": (5, 6), "dead_zone_px": (4, 14)},
-    9: {"dead_zone_px": (10, 14), "vertical_speed": (1.25, 1.15)},
+    8: {"speed": (1.0, 1.4), "smoothing": (5, 6), "dead_zone_px": (4, 20)},
+    9: {"speed": (1.6, 1.4), "dead_zone_px": (10, 20), "vertical_speed": (1.25, 1.1)},
+    10: {"speed": (1.6, 1.4), "dead_zone_px": (14, 20), "vertical_speed": (1.15, 1.1)},
 }
-_OLD_WINK = {8: {"hold_ms": (400, 250), "sensitivity": (5, 7)}}
+_OLD_WINK = {
+    8: {"hold_ms": (400, 300), "sensitivity": (5, 6)},
+    9: {"hold_ms": (250, 300), "sensitivity": (7, 6)},
+    10: {"hold_ms": (250, 300), "sensitivity": (7, 6)},
+}
 
 
 def _upgrade_old_defaults(raw: dict[str, Any]) -> dict[str, Any]:

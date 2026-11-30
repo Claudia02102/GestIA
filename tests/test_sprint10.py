@@ -68,8 +68,8 @@ def test_la_version_del_paquete_coincide_con_pyproject():
 
 def test_menos_giro_para_llegar_al_borde():
     settings = PointerSettings()
-    # Con los valores nuevos basta ~65 % del giro calibrado (antes hacía falta el 100 %).
-    x, _ = apply_speed((0.5 + 0.5 * 0.65, 0.5), settings.speed)
+    # Con los valores nuevos basta ~75 % del rango útil (antes hacía falta el 100 %).
+    x, _ = apply_speed((0.5 + 0.5 * 0.75, 0.5), settings.speed)
     assert x == pytest.approx(1.0)
 
 
@@ -175,7 +175,7 @@ def test_un_guino_natural_y_corto_hace_clic():
     run(eng, NEUTRAL, 0, 300)
     # Guiño de ~300 ms que no cierra el ojo del todo (el 55 % de lo calibrado).
     wink = FaceFeatures(0.5, 0.55, 0.3 - 0.25 * 0.55, 0.3, 0.05, 0.2, 0.4)
-    events = run(eng, wink, 300, 300)
+    events = run(eng, wink, 300, 400)
     assert [e.gesture for e in events] == [GestureId.WINK_LEFT]
 
 
@@ -199,7 +199,7 @@ def test_cerrar_los_dos_ojos_sigue_siendo_parpadeo_y_no_guino():
 def test_valores_por_defecto_de_los_guinos():
     settings = default_gesture_settings()
     for wink in (GestureId.WINK_LEFT, GestureId.WINK_RIGHT):
-        assert settings[wink].hold_ms == 250 and settings[wink].sensitivity == 7
+        assert settings[wink].hold_ms == 300 and settings[wink].sensitivity == 6
 
 
 # --- Migración de perfiles antiguos ----------------------------------------------------------
@@ -217,10 +217,10 @@ def old_profile(**pointer):
 
 def test_un_perfil_con_los_valores_de_antes_recibe_los_nuevos():
     profile = Profile.from_dict(old_profile())
-    assert profile.pointer.speed == 1.6 and profile.pointer.smoothing == 6
-    assert profile.pointer.dead_zone_px == 14 and profile.pointer.vertical_speed == 1.15
-    assert profile.gestures[GestureId.WINK_LEFT].hold_ms == 250
-    assert profile.gestures[GestureId.WINK_RIGHT].sensitivity == 7
+    assert profile.pointer.speed == 1.4 and profile.pointer.smoothing == 6
+    assert profile.pointer.dead_zone_px == 20 and profile.pointer.vertical_speed == 1.1
+    assert profile.gestures[GestureId.WINK_LEFT].hold_ms == 300
+    assert profile.gestures[GestureId.WINK_RIGHT].sensitivity == 6
 
 
 def test_lo_que_la_persona_ajusto_a_mano_se_respeta():
@@ -242,7 +242,7 @@ def test_un_perfil_del_sprint_10_sin_tocar_recibe_los_ajustes_finales():
     raw["schema_version"] = 9
     raw["pointer"].update({"dead_zone_px": 10, "vertical_speed": 1.25})
     profile = Profile.from_dict(raw)
-    assert profile.pointer.dead_zone_px == 14 and profile.pointer.vertical_speed == 1.15
+    assert profile.pointer.dead_zone_px == 20 and profile.pointer.vertical_speed == 1.1
 
 
 def test_un_perfil_nuevo_no_se_migra():
@@ -368,7 +368,7 @@ def test_el_cursor_llega_exacto_a_bordes_y_esquinas(head, edge):
 def test_no_hace_falta_girar_al_maximo_para_llegar_al_borde():
     ctrl, mouse = controller()
     for i, ts in enumerate(range(0, 1500, 33)):
-        ctrl.update((0.5 + 0.32 * min(1.0, i / 15), 0.5), (), ts)  # 64 % del giro calibrado
+        ctrl.update((0.5 + 0.375 * min(1.0, i / 15), 0.5), (), ts)  # 75 % del rango útil
     assert mouse.position[0] == 1920
 
 
@@ -377,3 +377,27 @@ def test_el_iman_solo_actua_muy_cerca_del_borde():
 
     assert snap_to_edges((0.01, 0.995)) == (0.0, 1.0)
     assert snap_to_edges((0.05, 0.9)) == (0.05, 0.9)
+
+
+def test_girar_la_cabeza_no_hace_clic_aunque_un_ojo_parezca_cerrado():
+    """P3-79: al girar, un ojo parece más cerrado; mientras la cabeza se mueve no hay guiño."""
+    from dataclasses import replace
+
+    eng = engine()
+    run(eng, NEUTRAL, 0, 300)
+    events = []
+    for i, ts in enumerate(range(300, 900, 33)):
+        turning = replace(NEUTRAL, yaw=0.02 * i, eye_left=0.3 - 0.25 * 0.6)  # 0,6 rad/s
+        events += list(eng.update(turning, ts).events)
+    assert events == []
+
+
+def test_con_la_cabeza_quieta_el_guino_si_hace_clic_despues_de_moverse():
+    from dataclasses import replace
+
+    eng = engine()
+    for i, ts in enumerate(range(0, 300, 33)):
+        eng.update(replace(NEUTRAL, yaw=0.02 * i), ts)  # se movía
+    still = replace(NEUTRAL, yaw=0.18, eye_left=0.3 - 0.25 * 0.6)
+    events = run(eng, still, 300, 800)
+    assert [e.gesture for e in events] == [GestureId.WINK_LEFT]
