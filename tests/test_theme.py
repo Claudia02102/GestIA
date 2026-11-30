@@ -27,14 +27,11 @@ def contrast(foreground: str, background: str) -> float:
     return (high + 0.05) / (low + 0.05)
 
 
-def test_la_paleta_usa_los_colores_de_marca() -> None:
-    assert (LIGHT.accent, LIGHT.background, LIGHT.surface, LIGHT.text) == (
-        "#ff6a2b",
-        "#f3efe6",
-        "#ffffff",
-        "#13171c",
-    )
-    assert (DARK.accent, DARK.background, DARK.text) == ("#ff6a2b", "#13171c", "#f3efe6")
+def test_la_paleta_usa_los_colores_de_la_landing() -> None:
+    # Azul medianoche, superficie y cian óptico de la landing (modo oscuro).
+    assert (DARK.background, DARK.surface, DARK.accent) == ("#060913", "#0d1324", "#38bdf8")
+    # Modo claro: la misma familia de cian, más profunda, sobre fondos fríos.
+    assert (LIGHT.accent, LIGHT.surface, LIGHT.on_accent) == ("#0ea5e9", "#ffffff", theme.INK)
 
 
 # Pares de texto que aparecen en la interfaz: WCAG 2.1 AA exige 4,5:1.
@@ -66,16 +63,16 @@ def test_contraste_de_texto_cumple_wcag_aa(palette, foreground, background) -> N
 
 
 @pytest.mark.parametrize("palette", PALETTES, ids=lambda p: p.name)
-def test_el_naranja_se_distingue_del_fondo_como_elemento_grafico(palette) -> None:
+def test_el_cian_se_distingue_del_fondo_como_elemento_grafico(palette) -> None:
     # Bordes, casillas y pestañas activas: WCAG 1.4.11 pide 3:1 frente a lo que los rodea;
-    # en modo claro el naranja de marca da 2,9:1, por eso siempre va con texto o marca en tinta.
+    # en modo claro el cian da algo menos, por eso siempre va con texto o marca en tinta.
     assert contrast(palette.accent, palette.background) >= 2.4
     assert contrast(theme.INK, palette.accent) >= 4.5
 
 
 @pytest.mark.parametrize("palette", PALETTES, ids=lambda p: p.name)
 def test_la_hoja_de_estilo_solo_usa_colores_de_la_paleta(palette) -> None:
-    allowed = {value.lower() for value in vars_of(palette).values()} | {"#cbd2d9"}
+    allowed = {value.lower() for value in vars_of(palette).values()} | {"#8d99b0"}
     for sheet in (theme.stylesheet(palette), theme.keyboard_stylesheet(palette)):
         used = {color.lower() for color in re.findall(r"#[0-9a-fA-F]{6}", sheet)}
         assert used <= allowed, used - allowed
@@ -174,3 +171,14 @@ def test_el_estado_se_repinta_con_la_paleta_nueva(window) -> None:
     win, _ = window
     win.dark_switch.click()
     assert DARK.text_muted in win.state_label.styleSheet()
+
+
+def test_el_icono_de_la_app_existe_en_todos_los_tamanos() -> None:
+    from pathlib import Path
+
+    from PIL import Image
+
+    root = Path(__file__).resolve().parents[1]
+    assert (root / "src" / "gestia" / "assets" / "gestia.png").is_file()
+    with Image.open(root / "packaging" / "gestia.ico") as ico:
+        assert {(16, 16), (32, 32), (48, 48), (256, 256)} <= set(ico.info["sizes"])

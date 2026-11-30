@@ -22,7 +22,7 @@ gestia = "gestia.app:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 [tool.setuptools.package-data]
-gestia = ["assets/*.svg"]
+gestia = ["assets/*.svg", "assets/*.png"]
 [tool.pytest.ini_options]
 addopts = "-q"
 testpaths = ["tests"]

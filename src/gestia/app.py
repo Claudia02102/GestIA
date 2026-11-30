@@ -61,6 +61,18 @@ def use_bundled_model(config: AppConfig, project_root: Path) -> None:
         config.vision.model_path = str(bundled_path(config.vision.model_path))
 
 
+def _set_windows_app_id() -> None:
+    """Windows agrupa la ventana bajo GestIA (y su ícono) en vez de bajo python.exe."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("GestIA.Escritorio")
+    except (AttributeError, OSError):
+        pass  # sin el identificador solo cambia la agrupación en la barra de tareas
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(
         level=logging.INFO,
@@ -106,7 +118,12 @@ def main(argv: list[str] | None = None) -> int:
 
     from gestia.ui import MainWindow
 
+    _set_windows_app_id()
     application = QApplication(sys.argv[:1])
+    # Ícono de la carita en la ventana, la barra de tareas y los diálogos (tools/make_icon.py).
+    from PySide6.QtGui import QIcon
+
+    application.setWindowIcon(QIcon(str(Path(__file__).parent / "assets" / "gestia.png")))
     locale.setlocale(locale.LC_NUMERIC, "C")
 
     # P3-62: la versión instalada pide iniciar sesión con una cuenta que tenga licencia.

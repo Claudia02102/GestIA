@@ -53,6 +53,7 @@ GAME_HELP = {
     TARGETS: "Apunta a las dianas con la cabeza y dispara con un clic (guiño). Tienes 60 s.",
 }
 SKY, GROUND, PIPE, PIPE_EDGE = "#bfe3f5", "#e8d9b0", "#4caf50", "#2e7d32"
+BIRD = "#ff6a2b"  # naranja: se distingue bien sobre el cielo celeste del juego
 
 
 def _now_ms() -> int:
@@ -168,7 +169,7 @@ class FlappyCanvas(GameCanvas):
         painter.translate(cx, cy)
         painter.rotate(tilt)
         painter.setPen(QPen(QColor("#9a3412"), 2))
-        painter.setBrush(QColor(theme.ORANGE))
+        painter.setBrush(QColor(BIRD))
         painter.drawEllipse(QPointF(0, 0), r, r)
         painter.setBrush(QColor("#ffffff"))
         painter.drawEllipse(QPointF(r * 0.35, -r * 0.3), r * 0.32, r * 0.32)
@@ -240,7 +241,7 @@ class TargetCanvas(GameCanvas):
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(QColor(color))
                 painter.drawEllipse(center, radius * ring, radius * ring)
-            painter.setPen(QPen(QColor(theme.ORANGE), 5))
+            painter.setPen(QPen(QColor(theme.CYAN), 5))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawArc(
                 QRectF(

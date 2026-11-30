@@ -1,12 +1,13 @@
-"""Estilo visual de GestIA: paleta de la landing, modo claro y modo oscuro.
+"""Estilo visual de GestIA: el de la landing (azul medianoche y cian óptico), claro y oscuro.
 
-Colores de marca: naranja ``#ff6a2b``, crema ``#f3efe6``, blanco ``#ffffff`` y tinta
-``#13171c``. Todo color de la interfaz sale de una ``Palette``; nada fija colores por su cuenta,
-así el modo oscuro cambia la aplicación entera de una vez.
+Colores de marca: azul medianoche ``#060913``, superficie ``#0d1324``, cian óptico ``#38bdf8``
+y tinta ``#03101d`` para el texto sobre el cian. El modo claro usa la misma familia: fondos fríos
+casi blancos y un cian más profundo (``#0ea5e9``). Todo color de la interfaz sale de una
+``Palette``; nada fija colores por su cuenta, así el modo cambia la aplicación entera de una vez.
 
-Contraste (WCAG 2.1 AA, 4,5:1 para texto): el naranja de marca da 2,9:1 con el blanco, así que
-se usa como relleno y el texto sobre él es tinta (6,3:1). En modo claro, el texto naranja usa
-``accent_text``, un tono más oscuro de la misma familia (≥ 4,8:1 sobre blanco y crema).
+Contraste (WCAG 2.1 AA, 4,5:1 para texto): el cian se usa como relleno con texto en tinta encima
+(más de 7:1). Como texto, en modo claro se usa ``accent_text`` (``#0369a1``), un tono más oscuro
+de la misma familia (≥ 4,8:1 sobre los fondos claros).
 """
 
 from __future__ import annotations
@@ -15,10 +16,14 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-ORANGE, CREAM, WHITE, INK = "#ff6a2b", "#f3efe6", "#ffffff", "#13171c"
+NAVY, SURFACE, CYAN, INK, WHITE = "#060913", "#0d1324", "#38bdf8", "#03101d", "#ffffff"
+SKY = "#0ea5e9"  # cian del modo claro
 # Qt solo admite rutas con «/» en las hojas de estilo, también en Windows.
 CHECK_ICON = (Path(__file__).parent / "assets" / "check.svg").as_posix()
-FONT_FAMILY = '"Segoe UI Variable Text", "Segoe UI", "Inter", "Helvetica Neue", sans-serif'
+# Como la landing: geométrica para el texto y monoespaciada para etiquetas técnicas.
+# Si Space Grotesk / JetBrains Mono no están instaladas, Windows usa Segoe UI y Cascadia Mono.
+FONT_FAMILY = '"Space Grotesk", "Segoe UI Variable Display", "Segoe UI", "Inter", sans-serif'
+MONO_FAMILY = '"JetBrains Mono", "Cascadia Mono", "Consolas", monospace'
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,44 +50,44 @@ class Palette:
 
 LIGHT = Palette(
     name="claro",
-    background=CREAM,
+    background="#f4f7fb",
     surface=WHITE,
-    surface_alt="#faf8f3",
-    text=INK,
-    text_muted="#5f646b",
-    border="#e4ddd0",
-    accent=ORANGE,
-    accent_hover="#e85a1d",
-    accent_soft="#ffe8dd",
-    accent_text="#b93c0d",
+    surface_alt="#eef2f8",
+    text="#0b1220",
+    text_muted="#4a5568",
+    border="#d6deea",
+    accent=SKY,
+    accent_hover="#38bdf8",
+    accent_soft="#e0f2fe",
+    accent_text="#0369a1",
     on_accent=INK,
-    preview=INK,
-    success="#15803d",
+    preview=NAVY,
+    success="#047857",
     warning="#b45309",
-    danger="#c2410c",
+    danger="#b91c1c",
     info="#1d4ed8",
-    special="#7c3aed",
+    special="#4f46e5",
 )
 
 DARK = Palette(
     name="oscuro",
-    background=INK,
-    surface="#1c2128",
-    surface_alt="#242a32",
-    text=CREAM,
-    text_muted="#a3a8ae",
-    border="#323943",
-    accent=ORANGE,
-    accent_hover="#ff8550",
-    accent_soft="#3d2418",
-    accent_text=ORANGE,
+    background=NAVY,
+    surface=SURFACE,
+    surface_alt="#141c33",
+    text="#e6edf7",
+    text_muted="#8d99b0",
+    border="#1f2840",
+    accent=CYAN,
+    accent_hover="#5cc8fa",
+    accent_soft="#0c2a3f",
+    accent_text=CYAN,
     on_accent=INK,
-    preview="#0c0f12",
-    success="#4ade80",
+    preview="#03060e",
+    success="#34d399",
     warning="#fbbf24",
-    danger="#fb923c",
+    danger="#f87171",
     info="#93c5fd",
-    special="#c4b5fd",
+    special="#a5b4fc",
 )
 
 _current = LIGHT
@@ -115,7 +120,7 @@ class AppearanceSettings:
 
 
 def stylesheet(p: Palette) -> str:
-    """Hoja de estilo Qt con el lenguaje de la landing: tarjetas, píldoras y naranja."""
+    """Hoja de estilo Qt con el lenguaje de la landing: superficies con borde fino, cian y mono."""
     return f"""
 * {{ font-family: {FONT_FAMILY}; font-size: 13px; }}
 QWidget {{ color: {p.text}; }}
@@ -123,32 +128,39 @@ QMainWindow, QDialog, QMessageBox, QInputDialog {{ background: {p.background}; }
 QToolTip {{ background: {p.surface}; color: {p.text}; border: 1px solid {p.border};
            padding: 6px 8px; border-radius: 8px; }}
 
-QFrame#card {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 18px; }}
+QFrame#card {{ background: {p.surface}; border: 1px solid {p.border}; border-radius: 16px; }}
 QFrame#header {{ background: {p.background}; border: none;
                  border-bottom: 1px solid {p.border}; }}
-QLabel#brand {{ font-size: 20px; font-weight: 700; }}
-QLabel#eyebrow {{ color: {p.accent_text}; font-size: 11px; font-weight: 700; letter-spacing: 1px; }}
+QLabel#brand {{ font-size: 20px; font-weight: 600; letter-spacing: -0.5px; }}
+QLabel#eyebrow {{ color: {p.accent_text}; font-family: {MONO_FAMILY}; font-size: 11px;
+                  font-weight: 600; letter-spacing: 1.5px; }}
 QLabel#muted, QLabel#guidance {{ color: {p.text_muted}; }}
-QLabel#preview {{ background: {p.preview}; color: #cbd2d9; border-radius: 14px; }}
-QLabel#pill {{ background: {p.accent_soft}; color: {p.accent_text}; border-radius: 11px;
-               padding: 3px 10px; font-weight: 600; }}
+QLabel#preview {{ background: {p.preview}; color: #8d99b0; border: 1px solid {p.border};
+                  border-radius: 12px; }}
+QLabel#pill {{ background: transparent; color: {p.accent_text}; border: 1px solid {p.border};
+               border-radius: 6px; padding: 3px 10px; font-family: {MONO_FAMILY};
+               font-size: 11px; font-weight: 600; letter-spacing: 1.5px; }}
 
 QPushButton {{ background: {p.surface_alt}; color: {p.text}; border: 1px solid {p.border};
-               border-radius: 16px; padding: 7px 16px; font-weight: 600; }}
+               border-radius: 10px; padding: 7px 16px; font-weight: 600; }}
 QPushButton:hover {{ border-color: {p.accent}; color: {p.accent_text}; }}
-QPushButton:pressed, QPushButton:checked {{ background: {p.accent_soft}; color: {p.accent_text};
-                                            border-color: {p.accent}; }}
+QPushButton:pressed {{ background: {p.accent_soft}; color: {p.accent_text};
+                       border-color: {p.accent}; padding-top: 8px; padding-bottom: 6px; }}
+QPushButton:checked {{ background: {p.accent_soft}; color: {p.accent_text};
+                       border-color: {p.accent}; }}
 QPushButton:disabled {{ color: {p.text_muted}; background: {p.surface_alt};
                         border-color: {p.border}; }}
 QPushButton[primary="true"] {{ background: {p.accent}; color: {p.on_accent};
                                border-color: {p.accent}; }}
 QPushButton[primary="true"]:hover {{ background: {p.accent_hover};
                                      border-color: {p.accent_hover}; color: {p.on_accent}; }}
+QPushButton[primary="true"]:pressed {{ background: {p.accent}; color: {p.on_accent};
+                                       padding-top: 8px; padding-bottom: 6px; }}
 QPushButton[primary="true"]:disabled {{ background: {p.accent_soft}; color: {p.text_muted};
                                         border-color: {p.accent_soft}; }}
 
 QComboBox, QSpinBox, QLineEdit {{ background: {p.surface_alt}; color: {p.text};
-    border: 1px solid {p.border}; border-radius: 12px; padding: 5px 10px; min-height: 20px; }}
+    border: 1px solid {p.border}; border-radius: 10px; padding: 5px 10px; min-height: 20px; }}
 QComboBox:hover, QSpinBox:hover, QLineEdit:focus {{ border-color: {p.accent}; }}
 QComboBox::drop-down {{ border: none; width: 22px; }}
 QComboBox QAbstractItemView {{ background: {p.surface}; color: {p.text};
@@ -158,35 +170,42 @@ QSpinBox::up-button, QSpinBox::down-button {{ border: none; width: 16px; }}
 
 QCheckBox {{ spacing: 8px; }}
 QCheckBox::indicator {{ width: 16px; height: 16px; border-radius: 5px;
-                        border: 2px solid {p.border}; background: {p.surface_alt}; }}
+                        border: 1px solid {p.border}; background: {p.surface_alt}; }}
 QCheckBox::indicator:hover {{ border-color: {p.accent}; }}
 QCheckBox::indicator:checked {{ background: {p.accent}; border-color: {p.accent};
                                 image: url({CHECK_ICON}); }}
 
 QTabWidget::pane {{ border: none; top: 6px; }}
-QTabBar::tab {{ background: {p.surface_alt}; color: {p.text_muted};
-                border: 1px solid {p.border}; border-radius: 14px;
+QTabBar::tab {{ background: transparent; color: {p.text_muted};
+                border: 1px solid {p.border}; border-radius: 8px;
                 padding: 6px 14px; margin-right: 6px; font-weight: 600; }}
-QTabBar::tab:hover {{ color: {p.accent_text}; border-color: {p.accent}; }}
-QTabBar::tab:selected {{ background: {p.accent}; color: {p.on_accent};
+QTabBar::tab:hover {{ color: {p.text}; border-color: {p.accent}; }}
+QTabBar::tab:selected {{ background: {p.accent_soft}; color: {p.accent_text};
                          border-color: {p.accent}; }}
 
-QListWidget {{ background: {p.surface_alt}; border: 1px solid {p.border};
-               border-radius: 12px; padding: 4px; }}
-QListWidget::item:selected {{ background: {p.accent_soft}; color: {p.text}; }}
+QTabBar QToolButton {{ background: {p.surface_alt}; border: 1px solid {p.border};
+                       border-radius: 6px; margin: 2px; }}
+QTabBar QToolButton:hover {{ border-color: {p.accent}; }}
 
-QSlider::groove:horizontal {{ height: 6px; border-radius: 3px; background: {p.border}; }}
-QSlider::sub-page:horizontal {{ background: {p.accent}; border-radius: 3px; }}
+QListWidget {{ background: {p.surface_alt}; border: 1px solid {p.border};
+               border-radius: 10px; padding: 4px; }}
+QListWidget::item {{ border-radius: 6px; padding: 4px 6px; }}
+QListWidget::item:selected {{ background: {p.accent_soft}; color: {p.text};
+                              border-left: 2px solid {p.accent}; }}
+
+QSlider::groove:horizontal {{ height: 4px; border-radius: 2px; background: {p.border}; }}
+QSlider::sub-page:horizontal {{ background: {p.accent}; border-radius: 2px; }}
 QSlider::handle:horizontal {{ background: {p.surface}; border: 2px solid {p.accent};
-                              width: 14px; height: 14px; margin: -6px 0; border-radius: 9px; }}
+                              width: 14px; height: 14px; margin: -7px 0; border-radius: 9px; }}
 QSlider::handle:horizontal:disabled {{ border-color: {p.border}; }}
 QSlider::sub-page:horizontal:disabled {{ background: {p.border}; }}
 
-QProgressBar {{ background: {p.border}; border: none; border-radius: 4px; }}
-QProgressBar::chunk {{ background: {p.accent}; border-radius: 4px; }}
+QProgressBar {{ background: {p.border}; border: none; border-radius: 2px; max-height: 6px; }}
+QProgressBar::chunk {{ background: {p.accent}; border-radius: 2px; }}
 
 QScrollBar:vertical {{ background: transparent; width: 10px; }}
 QScrollBar::handle:vertical {{ background: {p.border}; border-radius: 5px; min-height: 24px; }}
+QScrollBar::handle:vertical:hover {{ background: {p.text_muted}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
 """
 
@@ -196,7 +215,7 @@ def keyboard_stylesheet(p: Palette) -> str:
     return f"""
 QWidget {{ background: {p.background}; color: {p.text}; font-family: {FONT_FAMILY}; }}
 QPushButton {{ background: {p.surface}; color: {p.text}; border: 1px solid {p.border};
-               border-radius: 10px; font-weight: 600; padding: 2px; }}
+               border-radius: 8px; font-weight: 600; padding: 2px; }}
 QPushButton:hover {{ border-color: {p.accent}; color: {p.accent_text}; }}
 QPushButton:pressed {{ background: {p.accent}; color: {p.on_accent}; }}
 QPushButton[role="special"] {{ background: {p.surface_alt}; color: {p.text_muted}; }}

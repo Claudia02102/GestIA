@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 
 from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPaintEvent, QPen
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import QAbstractButton, QLabel, QVBoxLayout, QWidget
 
 from gestia import theme
@@ -189,7 +189,7 @@ class ToggleSwitch(QAbstractButton):
         diameter = track.height() - 6
         x = track.right() - diameter - 3 if on else track.left() + 3
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(theme.WHITE if on else p.text_muted))
+        painter.setBrush(QColor(p.on_accent if on else p.text_muted))
         painter.drawEllipse(QRectF(x, track.top() + 3, diameter, diameter))
         if self.hasFocus():
             painter.setPen(QPen(QColor(p.accent), 1, Qt.PenStyle.DotLine))
@@ -198,8 +198,55 @@ class ToggleSwitch(QAbstractButton):
         painter.end()
 
 
+def paint_face(painter: QPainter, box: QRectF, p: theme.Palette, glow: bool = False) -> None:
+    """Dibuja la carita de GestIA como en la landing (logo de 256×256 escalado a ``box``).
+
+    Círculo de superficie con anillo cian, marco de enfoque y cara en trazo cian.
+    """
+    painter.save()
+    painter.translate(box.topLeft())
+    k = box.width() / 256
+    painter.scale(k, k)
+    accent = QColor(p.accent)
+    if glow:
+        halo = QColor(accent)
+        halo.setAlpha(70)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(halo)
+        painter.drawEllipse(QPointF(128, 128), 128, 128)
+    ring = QColor(accent)
+    ring.setAlpha(110 if glow else 70)
+    painter.setPen(QPen(ring, 3))
+    painter.setBrush(QColor(p.surface))
+    painter.drawEllipse(QPointF(128, 128), 124, 124)
+    pen = QPen(accent, 11)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for points in (  # marco de enfoque de la cámara
+        ((72, 100), (72, 84), (72, 72), (84, 72), (100, 72)),
+        ((156, 72), (172, 72), (184, 72), (184, 84), (184, 100)),
+        ((72, 156), (72, 172), (72, 184), (84, 184), (100, 184)),
+        ((156, 184), (172, 184), (184, 184), (184, 172), (184, 156)),
+    ):
+        path = QPainterPath(QPointF(*points[0]))
+        path.lineTo(QPointF(*points[1]))
+        path.quadTo(QPointF(*points[2]), QPointF(*points[3]))
+        path.lineTo(QPointF(*points[4]))
+        painter.drawPath(path)
+    smile = QPainterPath(QPointF(100, 136))
+    smile.quadTo(QPointF(128, 166), QPointF(156, 136))
+    painter.drawPath(smile)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(accent)
+    painter.drawEllipse(QPointF(108, 106), 7.5, 7.5)
+    painter.drawEllipse(QPointF(148, 106), 7.5, 7.5)
+    painter.restore()
+
+
 class LogoMark(QWidget):
-    """Ícono de GestIA como en la landing: cuadrado naranja redondeado con una cara."""
+    """Logo de GestIA como en la landing: la carita dentro del marco de enfoque."""
 
     def __init__(self, size: int = 34, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -208,30 +255,7 @@ class LogoMark(QWidget):
     def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        side = float(self.width())
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(theme.ORANGE))
-        painter.drawRoundedRect(QRectF(0, 0, side, side), side * 0.3, side * 0.3)
-        pen = QPen(QColor(theme.WHITE), side * 0.07)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        painter.setPen(pen)
-        inset, arm = side * 0.24, side * 0.14
-        for x, y, dx, dy in (
-            (inset, inset, 1, 1),
-            (side - inset, inset, -1, 1),
-            (inset, side - inset, 1, -1),
-            (side - inset, side - inset, -1, -1),
-        ):  # esquinas del encuadre de la cámara
-            painter.drawLine(QPointF(x, y), QPointF(x + dx * arm, y))
-            painter.drawLine(QPointF(x, y), QPointF(x, y + dy * arm))
-        eye = side * 0.05
-        painter.setBrush(QColor(theme.WHITE))
-        painter.drawEllipse(QPointF(side * 0.41, side * 0.44), eye, eye)
-        painter.drawEllipse(QPointF(side * 0.59, side * 0.44), eye, eye)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawArc(
-            QRectF(side * 0.38, side * 0.46, side * 0.24, side * 0.16), 200 * 16, 140 * 16
-        )
+        paint_face(painter, QRectF(self.rect()), theme.current())
         painter.end()
 
 
@@ -350,42 +374,17 @@ class RestoreBubble(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         side = float(self.SIZE)
-        # Sombra y halo al pasar el cursor: confirma que el clic caerá aquí.
+        # Siempre con la paleta oscura: se lee igual sobre cualquier escritorio.
+        p = theme.DARK
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, 60))
-        painter.drawRoundedRect(QRectF(4, 6, side - 6, side - 6), side * 0.28, side * 0.28)
-        if self.hovered:
-            painter.setBrush(QColor(theme.ORANGE).lighter(150))
-            painter.drawRoundedRect(QRectF(0, 0, side, side), side * 0.3, side * 0.3)
-        painter.translate(6, 6)
-        mark = side - 12
-        painter.setBrush(QColor(theme.ORANGE))
-        painter.drawRoundedRect(QRectF(0, 0, mark, mark), mark * 0.3, mark * 0.3)
-        pen = QPen(QColor(theme.WHITE), mark * 0.07)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        painter.setPen(pen)
-        inset, arm = mark * 0.24, mark * 0.14
-        for x, y, dx, dy in (
-            (inset, inset, 1, 1),
-            (mark - inset, inset, -1, 1),
-            (inset, mark - inset, 1, -1),
-            (mark - inset, mark - inset, -1, -1),
-        ):
-            painter.drawLine(QPointF(x, y), QPointF(x + dx * arm, y))
-            painter.drawLine(QPointF(x, y), QPointF(x, y + dy * arm))
-        eye = mark * 0.05
-        painter.setBrush(QColor(theme.WHITE))
-        painter.drawEllipse(QPointF(mark * 0.41, mark * 0.44), eye, eye)
-        painter.drawEllipse(QPointF(mark * 0.59, mark * 0.44), eye, eye)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawArc(
-            QRectF(mark * 0.38, mark * 0.46, mark * 0.24, mark * 0.16), 200 * 16, 140 * 16
-        )
-        painter.resetTransform()
+        painter.setBrush(QColor(0, 0, 0, 70))
+        painter.drawEllipse(QRectF(5, 8, side - 8, side - 8))
+        # Halo al pasar el cursor: confirma que el clic caerá aquí.
+        paint_face(painter, QRectF(2, 2, side - 4, side - 4), p, glow=self.hovered)
         # Rótulo bajo el ícono, con fondo para que se lea sobre cualquier escritorio.
         label = QRectF(0, side + 2, side, 26)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(19, 23, 28, 210))
+        painter.setBrush(QColor(6, 9, 19, 215))
         painter.drawRoundedRect(label, 8, 8)
         painter.setPen(QColor(theme.WHITE))
         font = painter.font()

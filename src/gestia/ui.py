@@ -417,7 +417,7 @@ class MainWindow(QMainWindow):
         brand = QLabel()
         brand.setObjectName("brand")
         self.brand_label = brand
-        tagline = QLabel("ACCESIBILIDAD · GESTOS FACIALES · IA")
+        tagline = QLabel("SIN INTERNET · PROCESAMIENTO LOCAL")
         tagline.setObjectName("pill")
         self.dark_switch = ToggleSwitch("Modo oscuro")
         self.dark_switch.toggled.connect(self._dark_toggled)
