@@ -61,6 +61,13 @@ El Sprint 8 añade cuenta y licencia, y tres funciones de accesibilidad:
 | P3-64 Inclinar la cabeza → acciones rápidas | Inclinar la cabeza hacia un hombro (18° por defecto) y mantenerla medio segundo abre el menú; el mismo gesto lo cierra. Mientras la cabeza está inclinada el cursor se fija y los demás gestos esperan (evita guiños falsos). Se ajusta en **Atajos y auxilio**. |
 | P3-65 YouTube | Botón **YouTube** en las acciones rápidas: abre youtube.com en el navegador predeterminado. |
 | P3-66 Gesto de auxilio | Con un contacto configurado en **Atajos y auxilio**, mantener las cejas levantadas 3 s muestra una confirmación grande: abrir la boca o pulsar **Sí, enviar** abre WhatsApp Desktop en el chat del contacto y envía el mensaje de auxilio (sin WhatsApp Desktop, abre WhatsApp Web con el mensaje listo). Si no se confirma, se cancela sola a los 10 s. Funciona también en pausa. Soltar las cejas antes de 3 s recentra como siempre. No hace llamadas. |
+
+El Sprint 9 suma comodidad y práctica:
+
+| Historia | Qué incluye |
+|---|---|
+| P3-70 Ícono flotante | Al minimizar GestIA aparece un ícono grande (132 px) con el rótulo **Abrir GestIA** abajo a la izquierda del escritorio, siempre encima y sin quitar el foco. Se alcanza fácil con el puntero de la cabeza: un clic (guiño) vuelve a abrir la ventana y el ícono desaparece. |
+| P3-71 Juegos | Pestaña **Juegos** con dos juegos que se abren en una ventana grande: **Pájaro saltarín** (cada clic hace subir al pájaro entre los tubos) y **Tiro al blanco** (apuntar con la cabeza y disparar con un clic; rondas de 60 s). Ritmo lento, normal o rápido y récord por juego y ritmo (`juegos.json` en la carpeta de datos). Usan el cursor y el clic de siempre, así que respetan el mapeo, la pausa y el filtro de gestos involuntarios. |
 | P3-27 Privacidad y uso sin conexión | La imagen de la cámara se procesa en memoria y nunca se guarda ni se envía. Solo la licencia se conecta a internet (correo, contraseña y un identificador cifrado del equipo); el modelo viene en el instalador. Las pruebas de `tests/test_privacidad.py` hacen fallar el CI si algún módulo guarda fotos o video, se conecta a internet o envía otros datos. Límites: la primera activación y la validación cada 30 días necesitan internet. |
 | P3-67 Pipeline CI/CD por etapas | Un solo workflow en 4 etapas (lint y SAST, pruebas con cobertura, seguridad e instalador). El instalador solo se compila si todo lo anterior pasó. |
 

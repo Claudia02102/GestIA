@@ -6,7 +6,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, QThread, QTimer, Signal, Slot
+from PySide6.QtCore import QEvent, QObject, Qt, QThread, QTimer, Signal, Slot
 from PySide6.QtGui import QCloseEvent, QGuiApplication, QImage, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -57,6 +57,7 @@ from gestia.feedback import (
     break_message,
     status_for,
 )
+from gestia.games import ScoreStore
 from gestia.gestures import (
     ACTION_TEXT,
     GESTURES,
@@ -74,6 +75,7 @@ from gestia.quick_actions import PynputSystemBackend
 from gestia.tutorial import TutorialSession, build_lessons, practice_lessons
 from gestia.ui_calibration import CalibrationDialog
 from gestia.ui_emergency import EmergencyWindow
+from gestia.ui_games import GamesPage
 from gestia.ui_keyboard import KeyboardWindow
 from gestia.ui_profile import GesturePanel
 from gestia.ui_quick_menu import QuickMenuWindow
@@ -83,6 +85,7 @@ from gestia.ui_widgets import (
     LogoMark,
     PauseIndicator,
     PointerPreview,
+    RestoreBubble,
     StatusIndicator,
     ToggleSwitch,
 )
@@ -182,6 +185,9 @@ class MainWindow(QMainWindow):
         self.tracking_state = TrackingState.STOPPED
         self.control_mode: ControlMode | None = None
         self.status_indicator = StatusIndicator()
+        # P3-70: al minimizar, un ícono grande abajo a la izquierda vuelve a abrir la ventana.
+        self.restore_bubble = RestoreBubble()
+        self.restore_bubble.clicked.connect(self.restore_from_bubble)
         self.break_reminder = BreakReminder()
         self.feedback = Feedback(SystemSound(), self.profile.feedback)
         self.break_timer = BreakTimer(self.profile.feedback)
@@ -389,6 +395,9 @@ class MainWindow(QMainWindow):
         self.panel.changed.connect(self._profile_changed)
         self.panel.reminder_test_requested.connect(self.show_break_reminder)
         self.panel.emergency_test_requested.connect(lambda: self.start_emergency(test=True))
+        # P3-71: juegos para practicar con el cursor y el clic de siempre.
+        self.games = GamesPage(ScoreStore(self.project_root / "juegos.json"))
+        self.panel.insertTab(self.panel.count() - 1, self.games, "Juegos")
         right.addWidget(self.panel, 1)
         self.setCentralWidget(central)
 
@@ -1325,6 +1334,30 @@ class MainWindow(QMainWindow):
         self.tutorial_button.setEnabled(False)
         self.practice_button.setEnabled(False)
 
+    # --- Ícono flotante al minimizar (P3-70) ----------------------------------------------
+
+    def changeEvent(self, event: QEvent) -> None:  # noqa: N802
+        if event.type() == QEvent.Type.WindowStateChange:
+            self._window_state_changed()
+        super().changeEvent(event)
+
+    def _window_state_changed(self) -> None:
+        if self.isMinimized():
+            self.restore_bubble.show_bubble()
+        else:
+            self.restore_bubble.hide()
+
+    @Slot()
+    def restore_from_bubble(self) -> None:
+        self.restore_bubble.hide()
+        # Quitar solo «minimizada» conserva «maximizada» si lo estaba antes.
+        self.setWindowState(
+            (self.windowState() & ~Qt.WindowState.WindowMinimized) | Qt.WindowState.WindowActive
+        )
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         if self.controller is not None:
             self.controller.release_all(cancel=True)
@@ -1347,6 +1380,9 @@ class MainWindow(QMainWindow):
             self.emergency_window.close()
         self.pause_indicator.close()
         self.status_indicator.close()
+        self.restore_bubble.close()
+        if self.games.window is not None:
+            self.games.window.close()
         self.break_reminder.close()
         self.break_timer_tick.stop()
         event.accept()

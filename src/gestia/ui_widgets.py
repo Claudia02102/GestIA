@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, QTimer
+import sys
+
+from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QAbstractButton, QLabel, QVBoxLayout, QWidget
 
@@ -287,4 +289,108 @@ class PointerPreview(QWidget):
         else:
             painter.setPen(QColor("#9aa1a9"))
             painter.drawText(screen, Qt.AlignmentFlag.AlignCenter, "Sin puntero")
+        painter.end()
+
+
+class RestoreBubble(QWidget):
+    """P3-70: ícono grande abajo a la izquierda mientras la ventana está minimizada.
+
+    Se alcanza fácil con el puntero de la cabeza (esquina de la pantalla y tamaño grande) y un
+    clic vuelve a abrir GestIA. Flota sobre todo y no quita el foco a la aplicación en uso.
+    """
+
+    SIZE = 132
+    MARGIN = 16
+
+    clicked = Signal()
+
+    def __init__(self) -> None:
+        super().__init__(None, OVERLAY_FLAGS)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setWindowTitle("Abrir GestIA")
+        self.setToolTip("Abrir GestIA")
+        self.setAccessibleName("Abrir GestIA")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedSize(self.SIZE, self.SIZE + 30)
+        self.hovered = False
+        self._native_done = False
+
+    def show_bubble(self) -> None:
+        screen = self.screen() or QGuiApplication.primaryScreen()
+        area = screen.availableGeometry()
+        self.move(QPoint(area.x() + self.MARGIN, area.bottom() - self.height() - self.MARGIN))
+        self.show()
+        self.raise_()
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        super().showEvent(event)
+        if not self._native_done and sys.platform == "win32":
+            self._native_done = True
+            from gestia.ui_keyboard import _no_activate
+
+            _no_activate(int(self.winId()))
+
+    def enterEvent(self, event) -> None:  # noqa: N802
+        self.hovered = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        self.hovered = False
+        self.update()
+        super().leaveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802
+        if event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton):
+            self.clicked.emit()
+        super().mouseReleaseEvent(event)
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        side = float(self.SIZE)
+        # Sombra y halo al pasar el cursor: confirma que el clic caerá aquí.
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 60))
+        painter.drawRoundedRect(QRectF(4, 6, side - 6, side - 6), side * 0.28, side * 0.28)
+        if self.hovered:
+            painter.setBrush(QColor(theme.ORANGE).lighter(150))
+            painter.drawRoundedRect(QRectF(0, 0, side, side), side * 0.3, side * 0.3)
+        painter.translate(6, 6)
+        mark = side - 12
+        painter.setBrush(QColor(theme.ORANGE))
+        painter.drawRoundedRect(QRectF(0, 0, mark, mark), mark * 0.3, mark * 0.3)
+        pen = QPen(QColor(theme.WHITE), mark * 0.07)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        inset, arm = mark * 0.24, mark * 0.14
+        for x, y, dx, dy in (
+            (inset, inset, 1, 1),
+            (mark - inset, inset, -1, 1),
+            (inset, mark - inset, 1, -1),
+            (mark - inset, mark - inset, -1, -1),
+        ):
+            painter.drawLine(QPointF(x, y), QPointF(x + dx * arm, y))
+            painter.drawLine(QPointF(x, y), QPointF(x, y + dy * arm))
+        eye = mark * 0.05
+        painter.setBrush(QColor(theme.WHITE))
+        painter.drawEllipse(QPointF(mark * 0.41, mark * 0.44), eye, eye)
+        painter.drawEllipse(QPointF(mark * 0.59, mark * 0.44), eye, eye)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawArc(
+            QRectF(mark * 0.38, mark * 0.46, mark * 0.24, mark * 0.16), 200 * 16, 140 * 16
+        )
+        painter.resetTransform()
+        # Rótulo bajo el ícono, con fondo para que se lea sobre cualquier escritorio.
+        label = QRectF(0, side + 2, side, 26)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(19, 23, 28, 210))
+        painter.drawRoundedRect(label, 8, 8)
+        painter.setPen(QColor(theme.WHITE))
+        font = painter.font()
+        font.setPixelSize(15)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.drawText(label, Qt.AlignmentFlag.AlignCenter, "Abrir GestIA")
         painter.end()
