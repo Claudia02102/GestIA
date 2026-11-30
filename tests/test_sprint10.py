@@ -68,7 +68,7 @@ def test_la_version_del_paquete_coincide_con_pyproject():
 
 def test_menos_giro_para_llegar_al_borde():
     settings = PointerSettings()
-    # Con los valores nuevos basta ~60 % del giro calibrado (antes hacía falta el 100 %).
+    # Con los valores nuevos basta ~65 % del giro calibrado (antes hacía falta el 100 %).
     x, _ = apply_speed((0.5 + 0.5 * 0.65, 0.5), settings.speed)
     assert x == pytest.approx(1.0)
 
@@ -77,7 +77,7 @@ def test_cerca_del_centro_va_mas_lento_para_apuntar():
     near, _ = apply_speed((0.52, 0.5), 1.0)
     far, _ = apply_speed((0.9, 0.5), 1.0)
     assert near - 0.5 < 0.02  # más lento que lineal cerca del centro
-    assert far - 0.5 == pytest.approx(0.5 * 0.8**1.35)
+    assert far - 0.5 == pytest.approx(0.5 * 0.8**1.15)
     assert apply_speed((0.5, 0.5), 2.0) == (0.5, 0.5)
     # Simétrico a ambos lados.
     left, _ = apply_speed((0.3, 0.5), 1.4)
@@ -113,14 +113,15 @@ def test_al_moverse_sigue_a_la_cabeza_sin_saltos():
     for ts in range(0, 300, 33):
         ctrl.update((0.5, 0.5), (), ts)
     xs = []
-    for i, ts in enumerate(range(300, 1500, 33)):
-        ctrl.update((0.5 + 0.004 * i, 0.5), (), ts)
+    for i, ts in enumerate(range(300, 2400, 33)):
+        ctrl.update((0.5 + 0.002 * i, 0.5), (), ts)  # movimiento lento y continuo
         xs.append(mouse.position[0])
     assert xs[-1] > 960 + 100  # llegó lejos
     steps = [b - a for a, b in zip(xs, xs[1:], strict=False)]
     assert min(steps) >= 0  # siempre en la misma dirección
     # Una vez en marcha no espera a superar la zona de reposo en cada cuadro.
-    assert sum(1 for step in steps[10:] if 0 < step < 10) > 5
+    zone = PointerSettings().dead_zone_px
+    assert sum(1 for step in steps[10:] if 0 < step < zone) > 5
 
 
 def test_vuelve_al_reposo_tras_detenerse():
@@ -217,16 +218,16 @@ def old_profile(**pointer):
 def test_un_perfil_con_los_valores_de_antes_recibe_los_nuevos():
     profile = Profile.from_dict(old_profile())
     assert profile.pointer.speed == 1.6 and profile.pointer.smoothing == 6
-    assert profile.pointer.dead_zone_px == 10 and profile.pointer.vertical_speed == 1.25
+    assert profile.pointer.dead_zone_px == 14 and profile.pointer.vertical_speed == 1.15
     assert profile.gestures[GestureId.WINK_LEFT].hold_ms == 250
     assert profile.gestures[GestureId.WINK_RIGHT].sensitivity == 7
 
 
 def test_lo_que_la_persona_ajusto_a_mano_se_respeta():
-    raw = old_profile(speed=2.2, dead_zone_px=6)
+    raw = old_profile(speed=2.2, dead_zone_px=8)
     raw["gestures"]["wink_left"]["hold_ms"] = 600
     profile = Profile.from_dict(raw)
-    assert profile.pointer.speed == 2.2 and profile.pointer.dead_zone_px == 6
+    assert profile.pointer.speed == 2.2 and profile.pointer.dead_zone_px == 8
     assert profile.gestures[GestureId.WINK_LEFT].hold_ms == 600
 
 
@@ -234,6 +235,14 @@ def test_la_migracion_no_toca_el_diccionario_original():
     raw = old_profile()
     Profile.from_dict(raw)
     assert raw["pointer"]["speed"] == 1.0
+
+
+def test_un_perfil_del_sprint_10_sin_tocar_recibe_los_ajustes_finales():
+    raw = Profile("p", "P").to_dict()
+    raw["schema_version"] = 9
+    raw["pointer"].update({"dead_zone_px": 10, "vertical_speed": 1.25})
+    profile = Profile.from_dict(raw)
+    assert profile.pointer.dead_zone_px == 14 and profile.pointer.vertical_speed == 1.15
 
 
 def test_un_perfil_nuevo_no_se_migra():

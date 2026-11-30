@@ -36,7 +36,7 @@ from gestia.keyboard import KeyboardSettings
 from gestia.theme import AppearanceSettings
 
 LOGGER = logging.getLogger(__name__)
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 INDEX_FILE = "index.json"
 EXPORT_FORMAT = "gestia-profile"
 EXPORT_VERSION = 1
@@ -195,7 +195,7 @@ class Profile:
                 gestures=gestures,
                 actions=actions,
                 app_actions=app_actions,
-                calibration=None if calibration is None else Calibration.from_dict(calibration),
+                calibration=_current_calibration(calibration),
                 pointer=pointer,
                 keyboard=keyboard,
                 feedback=feedback,
@@ -210,20 +210,25 @@ class Profile:
             raise ValueError(f"Perfil no válido: {exc}") from exc
 
 
-# P3-73 y P3-74: valores por defecto anteriores al esquema 9. Un perfil que los conserve tal cual
-# (nadie los cambió) recibe los nuevos; lo que la persona ajustó a mano se respeta.
-_OLD_POINTER = {"speed": (1.0, 1.6), "smoothing": (5, 6), "dead_zone_px": (4, 10)}
-_OLD_WINK = {"hold_ms": (400, 250), "sensitivity": (5, 7)}
+# P3-73, P3-74 y P3-76: valores por defecto de versiones anteriores del esquema. Un perfil que
+# los conserve tal cual (nadie los cambió) recibe los nuevos; lo ajustado a mano se respeta.
+# Por versión de origen: {campo: (valor de entonces, valor nuevo)}.
+_OLD_POINTER = {
+    8: {"speed": (1.0, 1.6), "smoothing": (5, 6), "dead_zone_px": (4, 14)},
+    9: {"dead_zone_px": (10, 14), "vertical_speed": (1.25, 1.15)},
+}
+_OLD_WINK = {8: {"hold_ms": (400, 250), "sensitivity": (5, 7)}}
 
 
 def _upgrade_old_defaults(raw: dict[str, Any]) -> dict[str, Any]:
     version = raw.get("schema_version", 0) if isinstance(raw, dict) else SCHEMA_VERSION
-    if not isinstance(version, int) or version >= 9:
+    if not isinstance(version, int) or version >= SCHEMA_VERSION:
         return raw
     raw = json.loads(json.dumps(raw))  # copia: no tocar el dict de quien llama
+    source = min(version, 8) if version < 9 else version
     pointer = raw.get("pointer")
     if isinstance(pointer, dict):
-        for key, (old, new) in _OLD_POINTER.items():
+        for key, (old, new) in _OLD_POINTER.get(source, {}).items():
             if pointer.get(key) == old:
                 pointer[key] = new
     gestures = raw.get("gestures")
@@ -231,10 +236,22 @@ def _upgrade_old_defaults(raw: dict[str, Any]) -> dict[str, Any]:
         for wink in ("wink_left", "wink_right"):
             item = gestures.get(wink)
             if isinstance(item, dict):
-                for key, (old, new) in _OLD_WINK.items():
+                for key, (old, new) in _OLD_WINK.get(source, {}).items():
                     if item.get(key) == old:
                         item[key] = new
     return raw
+
+
+def _current_calibration(raw: Any) -> Calibration | None:
+    """P3-76: una calibración con la medida anterior de la cabeza se descarta y se vuelve a
+    calibrar (el asistente se abre solo al iniciar la cámara)."""
+    if raw is None:
+        return None
+    calibration = Calibration.from_dict(raw)
+    if not calibration.current:
+        LOGGER.info("Calibración anterior a la pose 3D: hay que volver a calibrar")
+        return None
+    return calibration
 
 
 def _reject_constant(value: str) -> None:

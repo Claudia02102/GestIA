@@ -28,6 +28,9 @@ MIN_GESTURE_DELTA = {
     GestureId.PUCKER: 0.025,
 }
 CORNERS = ("top_left", "top_right", "bottom_left", "bottom_right")
+# P3-76: versión de la medida de la cabeza. 2 = pose 3D en radianes (antes, razones entre puntos).
+# Una calibración de otra versión no sirve: sus rangos están en otras unidades.
+HEAD_VERSION = 2
 CORNER_ZONE = 0.05
 
 
@@ -68,6 +71,11 @@ class Calibration:
     head: HeadCalibration
     gestures: dict[GestureId, SignalRange] = field(default_factory=dict)
     calibrated_at: str = ""
+    head_version: int = HEAD_VERSION
+
+    @property
+    def current(self) -> bool:
+        return self.head_version == HEAD_VERSION
 
     def to_dict(self) -> dict[str, Any]:
         def axis(item: AxisRange) -> dict[str, float]:
@@ -75,6 +83,7 @@ class Calibration:
 
         return {
             "calibrated_at": self.calibrated_at,
+            "head_version": self.head_version,
             "head": {"yaw": axis(self.head.yaw), "pitch": axis(self.head.pitch)},
             "gestures": {
                 str(gesture): {"neutral": item.neutral, "peak": item.peak}
@@ -96,6 +105,8 @@ class Calibration:
                 if gesture in GestureId.__members__.values()
             },
             calibrated_at=str(raw.get("calibrated_at", "")),
+            # Las calibraciones anteriores a P3-76 no tienen este campo.
+            head_version=int(raw.get("head_version", 1)),
         )
 
 

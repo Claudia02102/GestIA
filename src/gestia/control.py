@@ -50,10 +50,10 @@ class PointerSettings:
     # P3-73: con 1,6 basta ~60 % del giro calibrado para llegar al borde (antes, el 100 %).
     speed: float = 1.6
     # Mover la cabeza arriba y abajo cuesta más que a los lados: el eje vertical rinde más.
-    vertical_speed: float = 1.25
+    vertical_speed: float = 1.15
     smoothing: int = 6
     # Zona de reposo: con la cabeza quieta, el cursor no se mueve hasta salir de este radio.
-    dead_zone_px: int = 10
+    dead_zone_px: int = 14
     dwell_enabled: bool = False
     dwell_ms: int = 1200
     dwell_radius_px: int = 30
@@ -83,7 +83,7 @@ class PointerSettings:
 
 # P3-73: curva de respuesta. Cerca del centro el cursor va más despacio (precisión para apuntar)
 # y lejos acelera (menos giro para cruzar la pantalla).
-RESPONSE_CURVE = 1.35
+RESPONSE_CURVE = 1.15
 
 
 def _shape(value: float, gain: float) -> float:
@@ -100,8 +100,9 @@ def apply_speed(
     return _shape(x, speed), _shape(y, speed * vertical)
 
 
-# Respuesta del filtro a la velocidad: más alta, menos retardo en los movimientos rápidos.
-POINTER_BETA = 15.0
+# Respuesta del filtro a la velocidad. Más alta reacciona al ruido de la detección como si fuera
+# movimiento y el cursor tiembla; con 1 no tiembla y no añade retardo (simulación con ruido real).
+POINTER_BETA = 1.0
 # Tiempo casi quieto tras el cual el cursor vuelve a la zona de reposo.
 REST_MS = 250
 
@@ -177,7 +178,7 @@ class PointerController:
 
     def configure(self, settings: PointerSettings) -> None:
         self.settings = settings
-        cutoff = 2.4 / settings.smoothing if settings.smoothing else 0.0
+        cutoff = 1.5 / settings.smoothing if settings.smoothing else 0.0
         for item in self._filters:
             item.min_cutoff = cutoff
             item.reset()

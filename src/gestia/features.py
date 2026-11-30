@@ -10,6 +10,8 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from gestia.head_pose import head_pose
+
 Point = tuple[float, float, float]
 
 # Índices de la malla de 478 puntos. «Izquierdo/derecho» se refieren a la persona.
@@ -71,16 +73,24 @@ def extract_features(landmarks: Sequence[Point], aspect: float) -> FaceFeatures 
         p1, p2, p3, p4, p5, p6 = eye
         return ratio(dist(p2, p6) + dist(p3, p5), 2.0 * dist(p1, p4))
 
-    nose_x, nose_y = point(NOSE_TIP)
-    right_x, _ = point(CHEEK_RIGHT)
-    left_x, _ = point(CHEEK_LEFT)
-    _, top_y = point(FOREHEAD)
-    _, chin_y = point(CHIN)
+    # P3-76: giro e inclinación con la pose 3D de la cabeza (radianes). Si el ajuste no es
+    # posible, se usan las razones geométricas de antes.
+    pose = head_pose(landmarks, aspect)
+    if pose is not None:
+        yaw, pitch = pose[0], pose[1]
+    else:
+        nose_x, nose_y = point(NOSE_TIP)
+        right_x, _ = point(CHEEK_RIGHT)
+        left_x, _ = point(CHEEK_LEFT)
+        _, top_y = point(FOREHEAD)
+        _, chin_y = point(CHIN)
+        yaw = ratio(nose_x - right_x, left_x - right_x)
+        pitch = ratio(nose_y - top_y, chin_y - top_y)
     interocular = dist(EYE_OUTER_RIGHT, EYE_OUTER_LEFT)
     brow = (dist(BROW_RIGHT, EYE_TOP_RIGHT) + dist(BROW_LEFT, EYE_TOP_LEFT)) / 2.0
     return FaceFeatures(
-        yaw=ratio(nose_x - right_x, left_x - right_x),
-        pitch=ratio(nose_y - top_y, chin_y - top_y),
+        yaw=yaw,
+        pitch=pitch,
         eye_left=eye_aspect(EYE_LEFT),
         eye_right=eye_aspect(EYE_RIGHT),
         mouth_open=ratio(
