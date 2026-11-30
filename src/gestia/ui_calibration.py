@@ -70,7 +70,7 @@ class CalibrationDialog(QDialog):
         self.steps_list.setStyleSheet(
             f"QListWidget {{ background: {p.surface}; color: {p.text}; font-size: 15px; "
             f"border: 1px solid {p.border}; border-radius: 12px; }}"
-            f"QListWidget::item:selected {{ background: {p.accent_soft}; color: {p.accent}; }}"
+            f"QListWidget::item:selected {{ background: {p.accent_soft}; color: {p.accent_text}; }}"
         )
         for step in self.session.steps[:-1]:
             self.steps_list.addItem(QListWidgetItem(step_title(step)))
@@ -78,7 +78,10 @@ class CalibrationDialog(QDialog):
 
         center = QVBoxLayout()
         self.counter = QLabel()
-        self.counter.setStyleSheet(f"font-size: 16px; color: {p.accent}; font-weight: 700;")
+        self.counter.setStyleSheet(
+            f"font-size: 14px; color: {p.accent_text}; font-weight: 600; "
+            f"font-family: {theme.MONO_FAMILY}; letter-spacing: 1px;"
+        )
         self.instruction = QLabel()
         self.instruction.setWordWrap(True)
         self.instruction.setStyleSheet("font-size: 32px; font-weight: 700;")

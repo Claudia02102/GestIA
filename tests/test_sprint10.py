@@ -54,7 +54,7 @@ def test_el_icono_esta_en_el_paquete_y_se_carga():
 
 def test_el_icono_se_incluye_al_instalar_y_en_el_ejecutable():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert "assets/*.ico" in project["tool"]["setuptools"]["package-data"]["gestia"]
+    assert "assets/*.png" in project["tool"]["setuptools"]["package-data"]["gestia"]
     assert '"gestia/assets"' in (ROOT / "packaging" / "gestia.spec").read_text(encoding="utf-8")
 
 
